@@ -365,13 +365,7 @@ HANDLE CreateFile(const char *path, DWORD access, DWORD share, void *security, D
 		break;
 	}
 	FILE *f = fopen(p, mode);
-	return f ? (HANDLE)f : INVALID_HANDLE_VALUE;
-}
-
-BOOL CloseHandle(HANDLE handle)
-{
-	if (!handle || handle == INVALID_HANDLE_VALUE) return FALSE;
-	return fclose((FILE *)handle) == 0;
+	return f ? ww_handle_from_file(f) : INVALID_HANDLE_VALUE;
 }
 
 }
@@ -397,17 +391,19 @@ extern "C" {
 BOOL ReadFile(HANDLE handle, void *buffer, DWORD count, DWORD *read, void *overlapped)
 {
 	(void)overlapped;
-	if (!handle || handle == INVALID_HANDLE_VALUE) return FALSE;
-	size_t n = fread(buffer, 1, count, (FILE *)handle);
+	FILE *f = ww_handle_file(handle);
+	if (!f) return FALSE;
+	size_t n = fread(buffer, 1, count, f);
 	if (read) *read = (DWORD)n;
-	return !ferror((FILE *)handle);
+	return !ferror(f);
 }
 
 BOOL WriteFile(HANDLE handle, const void *buffer, DWORD count, DWORD *written, void *overlapped)
 {
 	(void)overlapped;
-	if (!handle || handle == INVALID_HANDLE_VALUE) return FALSE;
-	size_t n = fwrite(buffer, 1, count, (FILE *)handle);
+	FILE *f = ww_handle_file(handle);
+	if (!f) return FALSE;
+	size_t n = fwrite(buffer, 1, count, f);
 	if (written) *written = (DWORD)n;
 	return n == count;
 }
@@ -415,8 +411,8 @@ BOOL WriteFile(HANDLE handle, const void *buffer, DWORD count, DWORD *written, v
 DWORD GetFileSize(HANDLE handle, DWORD *high)
 {
 	if (high) *high = 0;
-	if (!handle || handle == INVALID_HANDLE_VALUE) return (DWORD)-1;
-	FILE *f = (FILE *)handle;
+	FILE *f = ww_handle_file(handle);
+	if (!f) return (DWORD)-1;
 	long cur = ftell(f);
 	fseek(f, 0, SEEK_END);
 	long size = ftell(f);
@@ -427,10 +423,16 @@ DWORD GetFileSize(HANDLE handle, DWORD *high)
 DWORD SetFilePointer(HANDLE handle, LONG distance, LONG *distance_high, DWORD method)
 {
 	(void)distance_high;
-	if (!handle || handle == INVALID_HANDLE_VALUE) return (DWORD)-1;
+	FILE *f = ww_handle_file(handle);
+	if (!f) return (DWORD)-1;
 	int whence = method == FILE_CURRENT ? SEEK_CUR : method == FILE_END ? SEEK_END : SEEK_SET;
-	if (fseek((FILE *)handle, distance, whence) != 0) return (DWORD)-1;
-	return (DWORD)ftell((FILE *)handle);
+	if (fseek(f, distance, whence) != 0) return (DWORD)-1;
+	return (DWORD)ftell(f);
 }
 
 }
+
+/* Globals that wwlib/win.cpp defines on Windows. */
+HINSTANCE ProgramInstance = NULL;
+HWND      MainWindow = NULL;
+bool      GameInFocus = true;

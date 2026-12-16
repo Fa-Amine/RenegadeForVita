@@ -43,6 +43,9 @@
 #ifndef __fastcall
 #define __fastcall
 #endif
+#ifndef _stdcall
+#define _stdcall
+#endif
 #ifndef _cdecl
 #define _cdecl
 #endif
@@ -255,6 +258,9 @@ wchar_t *ww_wcscat(wchar_t *d, const wchar_t *s);
 int      ww_wcscmp(const wchar_t *a, const wchar_t *b);
 int      ww_wcsncmp(const wchar_t *a, const wchar_t *b, size_t n);
 int      ww_wcsicmp(const wchar_t *a, const wchar_t *b);
+long     ww_wtol(const wchar_t *s);
+#define _wtol(s) ww_wtol(s)
+#define _wtoi(s) ((int)ww_wtol(s))
 int      ww_wcsnicmp(const wchar_t *a, const wchar_t *b, size_t n);
 wchar_t *ww_wcschr(const wchar_t *s, wchar_t c);
 wchar_t *ww_wcsrchr(const wchar_t *s, wchar_t c);
@@ -478,8 +484,28 @@ BOOL  RemoveDirectory(const char *path);
 DWORD GetCurrentDirectory(DWORD size, char *buffer);
 BOOL  SetCurrentDirectory(const char *path);
 
-/* CreateFile for whole-file text and data access. The HANDLE is a FILE*,
-** which is what RawFileClass::Attach expects on these platforms. */
+/* Kernel handles. Each HANDLE points at a small tagged object (file, event,
+** mutex or thread) so CloseHandle and WaitForSingleObject can tell them apart.
+** ww_handle_file returns the FILE* inside a file handle, or NULL. */
+HANDLE ww_handle_from_file(FILE *f);
+FILE  *ww_handle_file(HANDLE handle);
+
+#define INFINITE       0xFFFFFFFFUL
+#define WAIT_OBJECT_0  0x00000000UL
+#define WAIT_ABANDONED 0x00000080UL
+#define WAIT_TIMEOUT   0x00000102UL
+#define WAIT_FAILED    0xFFFFFFFFUL
+HANDLE CreateEvent(void *security, BOOL manual_reset, BOOL initial_state, const char *name);
+BOOL   SetEvent(HANDLE event);
+BOOL   ResetEvent(HANDLE event);
+HANDLE CreateMutex(void *security, BOOL initial_owner, const char *name);
+BOOL   ReleaseMutex(HANDLE mutex);
+DWORD  WaitForSingleObject(HANDLE handle, DWORD milliseconds);
+/* Starts a detached-style thread whose handle can be waited on (signalled
+** when the function returns). Returns the HANDLE cast to uintptr_t, or -1. */
+uintptr_t _beginthread(void (*start)(void *), unsigned stack_size, void *arg);
+
+/* CreateFile for whole-file text and data access. */
 #define GENERIC_READ      0x80000000UL
 #define GENERIC_WRITE     0x40000000UL
 #define FILE_SHARE_READ   0x00000001

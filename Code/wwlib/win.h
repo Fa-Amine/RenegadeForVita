@@ -83,7 +83,11 @@ void __cdecl Print_Win32Error(unsigned long win32Error);
 #endif // _DEBUG
 
 #else // _WINDOWS
-//#include <unistd.h>
+// The port keeps the same globals; Platform/src/platform.cpp defines them.
+extern HINSTANCE	ProgramInstance;
+extern HWND			MainWindow;
+extern bool GameInFocus;
+#define Print_Win32Error
 #endif // _WINDOWS
 
 #endif // WIN_H

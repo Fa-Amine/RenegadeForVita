@@ -34,6 +34,10 @@ add_compile_options(
 )
 add_compile_definitions(
     _UNIX
+    # 32-bit builds need 64-bit stat/readdir: Windows drives under WSL (/mnt/c)
+    # and some Linux filesystems hand out inode numbers that do not fit in
+    # 32 bits, and the old calls then fail with EOVERFLOW.
+    _FILE_OFFSET_BITS=64
     WW_NO_ONLINE_SERVICES   # Westwood Online and GameSpy are gone; LAN and direct IP only
     STDC_HEADERS
     REGEX_MALLOC
@@ -48,6 +52,8 @@ include(cmake/Sources.cmake)
 # Platform layer: Win32 replacements for Linux and the Vita.
 add_library(platform STATIC
     Code/Platform/src/platform.cpp
+    Code/Platform/src/handles.cpp
+    Code/Platform/src/resources.cpp
     Code/Platform/src/wwwchar.cpp
     Code/Platform/src/registry_ini.cpp
 )

@@ -172,7 +172,7 @@ bool	MixFileFactoryClass::Build_Filename_List (DynamicVectorClass<StringClass> &
 			//	Loop over each saved filename
 			//
 			bool keep_going = true;
-			for (int index = 0; index < file_count && keep_going; index ++) {
+			int index; for (index = 0; index < file_count && keep_going; index ++) {
 				keep_going = false;
 				
 				//

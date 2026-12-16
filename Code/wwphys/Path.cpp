@@ -1149,7 +1149,7 @@ PathClass::Initialize_Human_Spline(DynamicVectorClass<PATH_NODE> &node_list)
 	//
 	float current_dist		= 0;
 	bool fixup_last_action	= false;
-	for (int index = 0; index < node_list.Count (); index ++) {
+	int index; for (index = 0; index < node_list.Count (); index ++) {
 		point = node_list[index].pos;
 		
 		//
@@ -1259,7 +1259,7 @@ PathClass::Clip_Spline_To_Pathfind_Data
 	// and convert the clipped points back into hermite spline
 	// tangents.
 	//
-	for (int index = 0; index < node_list.Count () - 1; index ++) {
+	int index; for (index = 0; index < node_list.Count () - 1; index ++) {
 		
 		//
 		//	Get the current and next points on the path

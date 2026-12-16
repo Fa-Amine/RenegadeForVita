@@ -10,6 +10,7 @@
 #define WW_IMM_SHIM_H
 
 #include "wwplatform.h"
+#include "winuser.h"
 
 typedef struct HIMC__ *HIMC;
 typedef struct HKL__ *HKL;
@@ -115,5 +116,17 @@ static inline UINT ImmGetDescriptionW(HKL hkl, wchar_t *buf, UINT len) { (void)h
 static inline BOOL ImmGetCompositionFont(HIMC imc, void *font) { (void)imc; (void)font; return FALSE; }
 static inline BOOL ImmIsIME(HKL hkl) { (void)hkl; return FALSE; }
 static inline HKL GetKeyboardLayout(DWORD thread) { (void)thread; return NULL; }
+
+
+/* ImmNotifyIME actions. */
+#define NI_OPENCANDIDATE          0x0010
+#define NI_CLOSECANDIDATE         0x0011
+#define NI_SELECTCANDIDATESTR     0x0012
+#define NI_CHANGECANDIDATELIST    0x0013
+#define NI_FINALIZECONVERSIONRESULT 0x0014
+#define NI_COMPOSITIONSTR         0x0015
+#define NI_SETCANDIDATE_PAGESTART 0x0016
+#define NI_SETCANDIDATE_PAGESIZE  0x0017
+static inline BOOL ImmGetCompositionFont(HIMC imc, LPLOGFONT font) { (void)imc; (void)font; return FALSE; }
 
 #endif
