@@ -36,7 +36,9 @@ and build) under `~` is fastest.
 |---|---|
 | `Code/Platform` | New Win32 compatibility layer: types, timers, threads, wide strings, files that ignore case, `FindFirstFile`, and a registry stored in `registry.ini` |
 | `wwdebug`, `wwlib`, `WWMath`, `wwsaveload` | Compile and link on Linux; covered by `tests/core_smoke_test.cpp` |
-| Everything else | Not ported yet |
+| `wwbitpack`, `wwutil`, `wwtranslatedb`, `wwnet` | Compile on Linux (network code uses BSD sockets; Westwood Online left out) |
+| `ww3d2`, `wwphys`, `WWAudio`, `wwui` | Build and link on Linux. Graphics run on a stand-in Direct3D 8 that keeps textures and settings in memory but draws nothing (`Code/Platform/src/d3d8_device.cpp`); sound runs on a silent stand-in for Miles (`mss_null.cpp`). `tests/engine_link_test.cpp` starts the renderer, draws an empty frame and shuts down |
+| `Combat`, `Scripts`, `Commando` | Not ported yet |
 
 ## Notes for contributors
 

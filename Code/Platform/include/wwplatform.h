@@ -259,8 +259,16 @@ int      ww_wcscmp(const wchar_t *a, const wchar_t *b);
 int      ww_wcsncmp(const wchar_t *a, const wchar_t *b, size_t n);
 int      ww_wcsicmp(const wchar_t *a, const wchar_t *b);
 long     ww_wtol(const wchar_t *s);
-#define _wtol(s) ww_wtol(s)
-#define _wtoi(s) ((int)ww_wtol(s))
+#ifdef __cplusplus
+}
+#endif
+static inline long _wtol(const wchar_t *s) { return ww_wtol(s); }
+static inline int  _wtoi(const wchar_t *s) { return (int)ww_wtol(s); }
+wchar_t *ww_wcsupr(wchar_t *s);
+static inline wchar_t *_wcsupr(wchar_t *s) { return ww_wcsupr(s); }
+#ifdef __cplusplus
+extern "C" {
+#endif
 int      ww_wcsnicmp(const wchar_t *a, const wchar_t *b, size_t n);
 wchar_t *ww_wcschr(const wchar_t *s, wchar_t c);
 wchar_t *ww_wcsrchr(const wchar_t *s, wchar_t c);

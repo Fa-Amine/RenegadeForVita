@@ -54,6 +54,10 @@ add_library(platform STATIC
     Code/Platform/src/platform.cpp
     Code/Platform/src/handles.cpp
     Code/Platform/src/resources.cpp
+    Code/Platform/src/wwfont_placeholder.cpp
+    Code/Platform/src/mss_null.cpp
+    Code/Platform/src/d3d8_device.cpp
+    Code/Platform/src/d3dx8.cpp
     Code/Platform/src/wwwchar.cpp
     Code/Platform/src/registry_ini.cpp
 )
@@ -103,8 +107,31 @@ add_library(wwnet STATIC ${WWNET_SOURCES})
 target_include_directories(wwnet PUBLIC ${CODE}/wwnet ${CODE})
 target_link_libraries(wwnet PUBLIC wwbitpack wwutil wwmath wwlib)
 
+# Engine: rendering, physics, sound and the menu framework.
+# ww3d2 talks to Direct3D 8; Code/Platform supplies the D3D8 interfaces.
+add_library(ww3d2 STATIC ${WW3D2_SOURCES})
+target_include_directories(ww3d2 PUBLIC ${CODE}/ww3d2 ${CODE}/WWAudio)
+target_link_libraries(ww3d2 PUBLIC wwsaveload wwmath wwlib)
+
+add_library(wwaudio STATIC ${WWAUDIO_SOURCES})
+target_include_directories(wwaudio PUBLIC ${CODE}/WWAudio)
+target_link_libraries(wwaudio PUBLIC ww3d2 wwsaveload wwmath wwlib)
+
+add_library(wwphys STATIC ${WWPHYS_SOURCES})
+target_include_directories(wwphys PUBLIC ${CODE}/wwphys)
+target_link_libraries(wwphys PUBLIC ww3d2 wwbitpack wwsaveload wwmath wwlib)
+
+add_library(wwui STATIC ${WWUI_SOURCES})
+target_include_directories(wwui PUBLIC ${CODE}/wwui)
+target_link_libraries(wwui PUBLIC ww3d2 wwaudio wwtranslatedb wwlib)
+
 # Smoke test for the platform layer and core libraries.
 enable_testing()
 add_executable(core_smoke_test tests/core_smoke_test.cpp)
 target_link_libraries(core_smoke_test PRIVATE wwmath wwsaveload wwlib wwdebug platform)
 add_test(NAME core_smoke_test COMMAND core_smoke_test WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+
+# Starts the 3D engine on the stand-in Direct3D 8 with no window or game data.
+add_executable(engine_link_test tests/engine_link_test.cpp)
+target_link_libraries(engine_link_test PRIVATE wwphys wwui wwaudio ww3d2 wwtranslatedb wwsaveload wwmath wwlib wwdebug platform)
+add_test(NAME engine_link_test COMMAND engine_link_test WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})

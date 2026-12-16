@@ -112,10 +112,12 @@ static inline DWORD ImmGetProperty(HKL hkl, DWORD index) { (void)hkl; (void)inde
 static inline DWORD ImmGetGuideLineW(HIMC imc, DWORD index, void *buf, DWORD len) { (void)imc; (void)index; (void)buf; (void)len; return 0; }
 #define ImmGetGuideLine ImmGetGuideLineW
 static inline UINT ImmGetDescriptionW(HKL hkl, wchar_t *buf, UINT len) { (void)hkl; if (buf && len) buf[0] = 0; return 0; }
-#define ImmGetDescription ImmGetDescriptionW
+static inline UINT ImmGetDescriptionA(HKL hkl, char *buf, UINT len) { (void)hkl; if (buf && len) buf[0] = 0; return 0; }
+#define ImmGetDescription ImmGetDescriptionA
 static inline BOOL ImmGetCompositionFont(HIMC imc, void *font) { (void)imc; (void)font; return FALSE; }
 static inline BOOL ImmIsIME(HKL hkl) { (void)hkl; return FALSE; }
 static inline HKL GetKeyboardLayout(DWORD thread) { (void)thread; return NULL; }
+static inline int GetKeyboardLayoutList(int count, HKL *list) { if (count > 0 && list) list[0] = NULL; return 1; }
 
 
 /* ImmNotifyIME actions. */
@@ -128,5 +130,35 @@ static inline HKL GetKeyboardLayout(DWORD thread) { (void)thread; return NULL; }
 #define NI_SETCANDIDATE_PAGESTART 0x0016
 #define NI_SETCANDIDATE_PAGESIZE  0x0017
 static inline BOOL ImmGetCompositionFont(HIMC imc, LPLOGFONT font) { (void)imc; (void)font; return FALSE; }
+
+
+/* Candidate list styles and guideline levels. */
+#define IME_CAND_UNKNOWN 0x0000
+#define IME_CAND_READ    0x0001
+#define IME_CAND_CODE    0x0002
+#define IME_CAND_MEANING 0x0003
+#define IME_CAND_RADICAL 0x0004
+#define IME_CAND_STROKE  0x0005
+#ifndef GGL_LEVEL
+#define GGL_LEVEL   0x00000001
+#define GGL_INDEX   0x00000002
+#define GGL_STRING  0x00000003
+#define GGL_PRIVATE 0x00000004
+#endif
+#define GL_LEVEL_NOGUIDELINE 0x00000000
+#define GL_LEVEL_FATAL       0x00000001
+#define GL_LEVEL_ERROR       0x00000002
+#define GL_LEVEL_WARNING     0x00000003
+#define GL_LEVEL_INFORMATION 0x00000004
+
+
+/* Composition string attributes and flags. */
+#define ATTR_INPUT               0x00
+#define ATTR_TARGET_CONVERTED    0x01
+#define ATTR_CONVERTED           0x02
+#define ATTR_TARGET_NOTCONVERTED 0x03
+#define ATTR_INPUT_ERROR         0x04
+#define CS_INSERTCHAR            0x2000
+#define CS_NOMOVECARET           0x4000
 
 #endif

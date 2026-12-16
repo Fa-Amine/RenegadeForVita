@@ -1079,7 +1079,7 @@ int PathfindClass::Count_Waypaths_Starting_In_Box (const AABoxClass & box)
 	// start points are contained inside the given box.
 	//
 	int count = 0;
-	for (int index=0; index<m_WaypathList.Count(); index++) {
+	int index; for (index=0; index<m_WaypathList.Count(); index++) {
 		WaypathClass *curr_waypath = m_WaypathList[index];
 		if (CollisionMath::Overlap_Test(box,curr_waypath->Get_Point(0)->Get_Position()) == CollisionMath::INSIDE) {
 			count++;
@@ -1101,7 +1101,7 @@ WaypathClass * PathfindClass::Get_Waypath_Starting_In_Box (const AABoxClass & bo
 	//
 	WaypathClass * path = NULL;
 	int count = i;
-	for (int index=0; index<m_WaypathList.Count(); index++) {
+	int index; for (index=0; index<m_WaypathList.Count(); index++) {
 		WaypathClass *curr_waypath = m_WaypathList[index];
 		
 		if (CollisionMath::Overlap_Test(box,curr_waypath->Get_Point(0)->Get_Position()) == CollisionMath::INSIDE) {
@@ -1212,7 +1212,7 @@ PathfindClass::Save_Culling_System (ChunkSaveClass &csave)
 		// to the chunk
 		//
 		int count = m_SectorList.Count ();
-		for (int index = 0; index < count && retval; index ++) {
+		int index; for (index = 0; index < count && retval; index ++) {
 			Save_Sector (csave, m_SectorList[index]);
 		}
 

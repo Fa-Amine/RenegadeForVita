@@ -220,3 +220,20 @@ int ww_swprintf(wchar_t *d, size_t n, const wchar_t *fmt, ...)
 }
 
 } /* extern "C" */
+
+long ww_wtol(const wchar_t *s)
+{
+	if (!s) return 0;
+	while (*s == ' ' || *s == '\t' || *s == '\n' || *s == '\r') ++s;
+	bool neg = false;
+	if (*s == '-' || *s == '+') { neg = *s == '-'; ++s; }
+	long v = 0;
+	while (*s >= '0' && *s <= '9') { v = v * 10 + (*s - '0'); ++s; }
+	return neg ? -v : v;
+}
+
+wchar_t *ww_wcsupr(wchar_t *s)
+{
+	for (wchar_t *p = s; p && *p; ++p) *p = ww_towupper(*p);
+	return s;
+}

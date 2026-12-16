@@ -2271,7 +2271,7 @@ ListCtrlClass::Scroll_Page (int direction)
 	//	Scan either direction from the current scroll
 	// position until we've moved a whole page
 	//
-	for (	int index = ScrollPos;
+	int index; for (	index = ScrollPos;
 			index >= 0 && index < count;
 			index += direction)
 	{		

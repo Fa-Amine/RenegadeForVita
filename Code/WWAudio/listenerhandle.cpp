@@ -58,3 +58,18 @@ ListenerHandleClass::~ListenerHandleClass (void)
 {
 	return ;
 }
+
+
+//////////////////////////////////////////////////////////////////////
+//
+//	Initialize
+//
+//	Port: declared in the header but never defined in the source release.
+//	A listener plays no sample of its own, so there is nothing to set up.
+//
+//////////////////////////////////////////////////////////////////////
+void
+ListenerHandleClass::Initialize (SoundBufferClass * /*buffer*/)
+{
+	return ;
+}

@@ -5,7 +5,7 @@
 ** drawn. Stage 2 replaces this with a real TrueType rasterizer.
 ** Licensed under the GPL v3, like the rest of the source.
 */
-#include "wwfont.h"
+#include "ww_platform_font.h"
 
 struct WWFont {
 	int height;
