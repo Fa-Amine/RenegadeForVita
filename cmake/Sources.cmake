@@ -7,6 +7,7 @@ set(WWDEBUG_SOURCES
 # GNU regex, registry) are left out; Code/Platform supplies replacements.
 set(WWLIB_SOURCES
     Code/wwlib/argv.cpp
+    Code/wwlib/xsurface.cpp
     Code/wwlib/b64pipe.cpp
     Code/wwlib/b64straw.cpp
     Code/wwlib/base64.cpp

@@ -54,6 +54,10 @@ add_library(platform STATIC
     Code/Platform/src/platform.cpp
     Code/Platform/src/handles.cpp
     Code/Platform/src/resources.cpp
+    Code/Platform/src/wwfont_placeholder.cpp
+    Code/Platform/src/mss_null.cpp
+    Code/Platform/src/d3d8_device.cpp
+    Code/Platform/src/d3dx8.cpp
     Code/Platform/src/wwwchar.cpp
     Code/Platform/src/registry_ini.cpp
 )
@@ -126,3 +130,8 @@ enable_testing()
 add_executable(core_smoke_test tests/core_smoke_test.cpp)
 target_link_libraries(core_smoke_test PRIVATE wwmath wwsaveload wwlib wwdebug platform)
 add_test(NAME core_smoke_test COMMAND core_smoke_test WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+
+# Starts the 3D engine on the stand-in Direct3D 8 with no window or game data.
+add_executable(engine_link_test tests/engine_link_test.cpp)
+target_link_libraries(engine_link_test PRIVATE wwphys wwui wwaudio ww3d2 wwtranslatedb wwsaveload wwmath wwlib wwdebug platform)
+add_test(NAME engine_link_test COMMAND engine_link_test WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
