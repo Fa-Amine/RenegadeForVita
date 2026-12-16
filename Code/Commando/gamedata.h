@@ -123,7 +123,7 @@ class	cGameData :
 		void				Set_Map_Name(const StringClass & map_name);
 		void				Set_Mod_Name(const StringClass & mod_name);
 		void				Set_Map_Cycle(int map, const StringClass & map_name);
-		void				Set_Owner(WideStringClass & owner);
+		void				Set_Owner(const WideStringClass & owner);
 		bool				Set_Max_Players(int max_players);
 		bool				Set_Time_Limit_Minutes(int time_limit_minutes);
 		void				Set_Radar_Mode(RadarModeEnum mode);
@@ -289,8 +289,8 @@ class	cGameData :
 		virtual	void	Get_Description(WideStringClass & description);
 
 
-		WideStringClass	Get_Settings_Description(void)						{return(SettingsDescription);}
-		void					Set_Settings_Description(WideStringClass desc)	{SettingsDescription = desc;}
+		WideStringClass	Get_Settings_Description(void)						{return(WideStringClass(SettingsDescription.Peek_Buffer()));}	// port: explicit narrow-to-wide
+		void					Set_Settings_Description(WideStringClass desc)	{SettingsDescription.Copy_Wide(desc.Peek_Buffer());}	// port: explicit wide-to-narrow
 
 		cBoolean			IsIntermission;
 		cBoolean			IsDedicated;

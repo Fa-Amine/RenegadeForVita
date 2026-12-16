@@ -38,6 +38,7 @@
 #include "RefPtr.h"
 #include <wwlib/wwstring.h>
 
+#include <windows.h> /* port: COM types at global scope before WOLAPI.h */
 namespace WOL
 {
 #include "WOLAPI.h"

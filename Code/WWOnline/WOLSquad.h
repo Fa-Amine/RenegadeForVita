@@ -40,6 +40,7 @@
 #include <wwlib/widestring.h>
 #include "WOLLadder.h"
 
+#include <windows.h> /* port: COM types at global scope before WOLAPI.h */
 namespace WOL
 {
 #include <wolapi/WOLAPI.h>

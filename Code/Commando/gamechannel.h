@@ -41,6 +41,7 @@ namespace WWOnline
 class ChannelData;
 }
 
+#include <windows.h> /* port: COM types at global scope before WOLAPI.h */
 namespace WOL
 {
 struct Channel;

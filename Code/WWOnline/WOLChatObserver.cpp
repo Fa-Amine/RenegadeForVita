@@ -914,7 +914,7 @@ STDMETHODIMP ChatObserver::OnChannelJoin(HRESULT result, WOL::Channel* inChannel
 	WWASSERT(inUser != NULL && "OnChannelJoin parameter error");
 
   	struct in_addr addr;
-	addr.S_un.S_addr = inUser->ipaddr;
+	addr.s_addr = inUser->ipaddr;
 
 	WWDEBUG_SAY(("WOL: User '%s' @ %s joining channel '%s'\n", (char*)inUser->name, inet_ntoa(addr), (char*)inChannel->name));
 
@@ -1760,7 +1760,7 @@ void ChatObserver::Kick_Spammer(WOL::User *wol_user)
 	const unsigned int count = user_list.size();
 	unsigned long ip = 0;
 
-	for (unsigned int index = 0; index < count; index++) {
+	unsigned int index; for (index = 0; index < count; index++) {
 		const RefPtr<UserData>& user = user_list[index];
 		if (user.IsValid()) {
 			WOL::User userdata = user->GetData();

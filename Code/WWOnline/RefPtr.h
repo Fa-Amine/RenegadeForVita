@@ -216,7 +216,7 @@ template<typename Type> class RefPtr :
 		// Template function for implicit conversion ops
 		template<typename NewType>
 		inline operator RefPtr<NewType>()
-			{return RefPtr<NewType>(GetRefObject());}
+			{return RefPtr<NewType>(ReferencedObject());}
 
 		// These are public mostly because I can't seem to declare rc_ptr<Other> as a friend
 		inline Type* const ReferencedObject(void)
@@ -238,9 +238,11 @@ template<typename Type> class RefPtr :
 			}
 
 	private:
-		friend RefPtr<Type> Dynamic_Cast(RefPtrBase&);
-		friend RefPtr<Type> Reinterpret_Cast(RefPtrBase&);
-		friend RefPtr<Type> Const_Cast(RefPtrConst<Type>&);
+		// Port: befriend the function templates themselves (standard C++
+		// otherwise reads these as separate non-template functions).
+		template<typename T2> friend RefPtr<T2> Dynamic_Cast(RefPtrBase&);
+		template<typename T2> friend RefPtr<T2> Reinterpret_Cast(RefPtrBase&);
+		template<typename T2> friend RefPtr<T2> Const_Cast(RefPtrConst<T2>&);
 	};
 
 
@@ -249,14 +251,14 @@ template<typename Type> class RefPtrConst :
 	{
 	public:
 		RefPtrConst() :
-				RefPtrConst()
+				RefPtrBase()
 			{}
 
 		template<typename Derived>
 		RefPtrConst(const RefPtr<Derived>& derived) :
 				RefPtrBase()
 			{
-			Attach(static_cast<RefCounted*>(derived.ReferencedObject()));
+			Attach(const_cast<RefCounted*>(static_cast<const RefCounted*>(derived.ReferencedObject())));
 			}
 
 		RefPtrConst(const RefPtr<Type>& object) :
@@ -269,38 +271,38 @@ template<typename Type> class RefPtrConst :
 		RefPtrConst(const RefPtrConst<Derived>& derived) :
 				RefPtrBase()
 			{
-			Attach(static_cast<RefCounted*>(derived.ReferencedObject()));
+			Attach(const_cast<RefCounted*>(static_cast<const RefCounted*>(derived.ReferencedObject())));
 			}
 
 		RefPtrConst(const RefPtrConst<Type>& object) :
 				RefPtrBase()
 			{
-			Attach(static_cast<RefCounted*>(object.ReferencedObject()));
+			Attach(const_cast<RefCounted*>(static_cast<const RefCounted*>(object.ReferencedObject())));
 			}
 
 		template<typename Derived>
 		inline const RefPtrConst<Type>& operator=(const RefPtr<Derived>& derived)
 			{
-			Attach(static_cast<RefCounted*>(derived.ReferencedObject()));
+			Attach(const_cast<RefCounted*>(static_cast<const RefCounted*>(derived.ReferencedObject())));
 			return *this;
 			}
 
 		inline const RefPtrConst<Type>& operator=(const RefPtr<Type>& object)
 			{
-			Attach(static_cast<RefCounted*>(object.ReferencedObject()));
+			Attach(const_cast<RefCounted*>(static_cast<const RefCounted*>(object.ReferencedObject())));
 			return *this;
 			}
 
 		template<typename Derived>
 		inline const RefPtrConst<Type>& operator=(const RefPtrConst<Derived>& derived)
 			{
-			Attach(static_cast<RefCounted*>(derived.ReferencedObject()));
+			Attach(const_cast<RefCounted*>(static_cast<const RefCounted*>(derived.ReferencedObject())));
 			return *this;
 			}
 
 		inline const RefPtrConst<Type>& operator=(const RefPtrConst<Type>& object)
 			{
-			Attach(static_cast<RefCounted*>(object.ReferencedObject()));
+			Attach(const_cast<RefCounted*>(static_cast<const RefCounted*>(object.ReferencedObject())));
 			return *this;
 			}
 
@@ -358,7 +360,7 @@ template<typename Type>
 RefPtr<Type> Const_Cast(RefPtrConst<Type>& rhs)
 	{
 	RefPtr<Type> object;
-	object.Attach(static_cast<RefCounted*>(rhs.ReferencedObject()));
+	object.Attach(const_cast<RefCounted*>(static_cast<const RefCounted*>(rhs.ReferencedObject())));
 	return object;
 	}
 

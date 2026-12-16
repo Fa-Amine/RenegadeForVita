@@ -57,7 +57,9 @@
 #include "ccamera.h"
 #include "pathmgr.h"
 #include "networkobjectmgr.h"
+#ifndef WW_NO_ONLINE_SERVICES
 #include "WebBrowser.h"
+#endif
 #include "AutoStart.h"
 #include "gameinitmgr.h"
 #include "servercontrol.h"
@@ -132,7 +134,11 @@ void _Game_Main_Loop_Loop(void)
 	}
 
 	// Denzil - Embedded browser
+#ifdef WW_NO_ONLINE_SERVICES
+	{ // Port: no embedded web browser.
+#else
 	if (WebBrowser::IsWebPageDisplayed() == false) {
+#endif
 		GameModeManager::Render();
 	}
 

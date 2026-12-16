@@ -471,7 +471,7 @@ bool GameResPacket::Get_Field(char *id, void *data, int &length)
 
 	if (field)
 		{
-		memcpy(data, field->mData, min((int)field->mSize, length));
+		memcpy(data, field->mData, (((int)field->mSize < length) ? (int)field->mSize : length));
 		length = (int) field->mSize;
 		}
 

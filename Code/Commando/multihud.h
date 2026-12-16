@@ -60,7 +60,14 @@ enum PlayerlistFormatEnum
 };
 
 //-----------------------------------------------------------------------------
+// Port: this class only has static members and is never used as a game
+// mode; standard C++ won't let its statics hide GameModeClass's pure virtual
+// functions, so other compilers build it without that base class.
+#ifdef _MSC_VER
 class	MultiHUDClass : public GameModeClass {
+#else
+class	MultiHUDClass {
+#endif
 public:
 	static void		Init(void);
 	static void		Shutdown(void);
