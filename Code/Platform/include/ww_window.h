@@ -25,4 +25,10 @@ void ww_window_set_quit_handler(void (*handler)(int exit_code));
 /* True when the build has a real window (SDL). */
 bool ww_window_available(void);
 
+/* True while the window has an OpenGL context the renderer can draw with
+** (Platform/src/d3d8_gl.cpp). */
+bool ww_window_has_gl(void);
+/* Shows the finished frame (end of Direct3D's Present). */
+void ww_window_swap(void);
+
 #endif

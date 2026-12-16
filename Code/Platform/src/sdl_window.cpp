@@ -17,6 +17,7 @@ extern HWND MainWindow;
 extern bool GameInFocus;
 
 static SDL_Window *ww_sdl_window = NULL;
+static SDL_GLContext ww_gl_context = NULL;
 static void (*ww_quit_handler)(int) = NULL;
 
 /* SDL scan codes (physical key positions) to DirectInput scan codes. Both
@@ -100,6 +101,8 @@ static int ww_sdl_to_dik(SDL_Scancode sc)
 }
 
 bool ww_window_available(void) { return true; }
+bool ww_window_has_gl(void) { return ww_gl_context != NULL; }
+void ww_window_swap(void) { if (ww_sdl_window && ww_gl_context) SDL_GL_SwapWindow(ww_sdl_window); }
 
 bool ww_window_open(const char *title, int width, int height, bool fullscreen)
 {
@@ -108,12 +111,30 @@ bool ww_window_open(const char *title, int width, int height, bool fullscreen)
 		fprintf(stderr, "Renegade: cannot start SDL video: %s\n", SDL_GetError());
 		return false;
 	}
-	Uint32 flags = SDL_WINDOW_SHOWN | (fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+	/* OpenGL with the old fixed-function pipeline (a "compatibility"
+	** context), plus depth and stencil buffers like Direct3D's. */
+	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+	SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
+	SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+	Uint32 flags = SDL_WINDOW_SHOWN | SDL_WINDOW_OPENGL | (fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
 	ww_sdl_window = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, width, height, flags);
+	if (ww_sdl_window == NULL) {
+		/* Some setups (no OpenGL driver, SDL's "dummy" video) can't open an
+		** OpenGL window: fall back to a plain one that stays black. */
+		fprintf(stderr, "Renegade: no OpenGL window (%s), opening a plain one\n", SDL_GetError());
+		flags &= ~(Uint32)SDL_WINDOW_OPENGL;
+		ww_sdl_window = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, width, height, flags);
+	}
 	if (ww_sdl_window == NULL) {
 		fprintf(stderr, "Renegade: cannot open a window: %s\n", SDL_GetError());
 		SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS);
 		return false;
+	}
+	ww_gl_context = (flags & SDL_WINDOW_OPENGL) ? SDL_GL_CreateContext(ww_sdl_window) : NULL;
+	if (ww_gl_context == NULL && (flags & SDL_WINDOW_OPENGL)) {
+		fprintf(stderr, "Renegade: no OpenGL, the window will stay black: %s\n", SDL_GetError());
+	} else {
+		SDL_GL_SetSwapInterval(1);
 	}
 	/* The game only checks that MainWindow is set; it never draws through it. */
 	MainWindow = (HWND)ww_sdl_window;
@@ -125,6 +146,10 @@ void ww_window_close(void)
 {
 	if (ww_sdl_window == NULL) return;
 	SDL_SetRelativeMouseMode(SDL_FALSE);
+	if (ww_gl_context) {
+		SDL_GL_DeleteContext(ww_gl_context);
+		ww_gl_context = NULL;
+	}
 	SDL_DestroyWindow(ww_sdl_window);
 	ww_sdl_window = NULL;
 	MainWindow = NULL;
