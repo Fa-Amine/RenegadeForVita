@@ -147,6 +147,10 @@ template <class T> T max(T a,T b)
 #include	"watcom.h"
 #endif
 
+#if defined(__GNUC__)
+#include	"gcc.h"	// port: wwlib/gcc.h (Linux / Vita compilers)
+#endif
+
 
 #ifndef	NULL
 	#define	NULL		0

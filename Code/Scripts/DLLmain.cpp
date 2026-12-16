@@ -57,6 +57,7 @@
 *
 ******************************************************************************/
 
+#ifdef _MSC_VER
 __declspec(dllexport)
 BOOL APIENTRY DllMain(HINSTANCE hinst, DWORD reason, LPVOID)
 {
@@ -70,6 +71,7 @@ BOOL APIENTRY DllMain(HINSTANCE hinst, DWORD reason, LPVOID)
 
 	return TRUE;
 }
+#endif // _MSC_VER
 
 
 /******************************************************************************
@@ -255,3 +257,37 @@ void Set_Request_Destroy_Func(void (*function)(ScriptClass*))
 	assert(function != NULL);
 	ScriptImpClass::Set_Request_Destroy_Func(function);
 }
+
+
+
+#ifndef _MSC_VER
+/*
+** Port: scripts are linked into the game. Instead of Windows loading
+** SCRIPTS.DLL, this table registers the same exported functions under the
+** DLL's names at startup, and the game's LoadLibrary/GetProcAddress calls
+** (Combat/scripts.cpp) find them there.
+*/
+static const ww_library_export Script_Exports[] = {
+	{ "Create_Script",                (FARPROC)&Create_Script },
+	{ "Destroy_Script",               (FARPROC)&Destroy_Script },
+	{ "Get_Script_Count",             (FARPROC)&Get_Script_Count },
+	{ "Get_Script_Name",              (FARPROC)&Get_Script_Name },
+	{ "Get_Script_Param_Description", (FARPROC)&Get_Script_Param_Description },
+	{ "Set_Script_Commands",          (FARPROC)&Set_Script_Commands },
+	{ "Set_Request_Destroy_Func",     (FARPROC)&Set_Request_Destroy_Func },
+	{ NULL, NULL }
+};
+
+static struct ScriptLibraryRegistration {
+	ScriptLibraryRegistration()
+	{
+		ww_register_library("SCRIPTS.DLL", Script_Exports);
+		ww_register_library("SCRIPTSD.DLL", Script_Exports);
+		ww_register_library("SCRIPTSP.DLL", Script_Exports);
+	}
+} Script_Library_Registration;
+
+// Keeps this file (and so the registration above) in the program when the
+// Scripts library is linked as a static archive.
+extern "C" int ww_link_scripts(void) { return Get_Script_Count(); }
+#endif // !_MSC_VER

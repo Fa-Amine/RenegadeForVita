@@ -131,6 +131,13 @@ add_library(combat STATIC ${COMBAT_SOURCES})
 target_include_directories(combat PUBLIC ${CODE}/Combat ${CODE}/Commando)
 target_link_libraries(combat PUBLIC wwphys wwui wwaudio ww3d2 wwnet wwtranslatedb wwbitpack wwutil wwsaveload wwmath wwlib)
 
+# Mission scripts. On Windows these were scripts.dll; here they are linked
+# into the game and register themselves (Scripts/DLLmain.cpp). Scripts keeps
+# its own copies of a few wwlib headers, so its folder comes first.
+add_library(scripts STATIC ${SCRIPTS_SOURCES})
+target_include_directories(scripts BEFORE PRIVATE ${CODE}/Scripts)
+target_link_libraries(scripts PUBLIC wwmath wwlib platform)
+
 # Smoke test for the platform layer and core libraries.
 enable_testing()
 add_executable(core_smoke_test tests/core_smoke_test.cpp)

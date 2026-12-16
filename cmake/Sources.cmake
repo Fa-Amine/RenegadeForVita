@@ -563,3 +563,51 @@ set(COMBAT_SOURCES
     ${CODE}/Combat/weapons.cpp
     ${CODE}/Combat/weaponview.cpp
 )
+
+set(SCRIPTS_SOURCES
+    ${CODE}/Scripts/DLLmain.cpp
+    ${CODE}/Scripts/DPrint.cpp
+    ${CODE}/Scripts/DrMobius.cpp
+    ${CODE}/Scripts/Mission00.cpp
+    ${CODE}/Scripts/Mission01.cpp
+    ${CODE}/Scripts/Mission02.cpp
+    ${CODE}/Scripts/Mission03.cpp
+    ${CODE}/Scripts/Mission04.cpp
+    ${CODE}/Scripts/Mission05.cpp
+    ${CODE}/Scripts/Mission06.cpp
+    ${CODE}/Scripts/Mission07.cpp
+    ${CODE}/Scripts/Mission09.cpp
+    ${CODE}/Scripts/Mission10.cpp
+    ${CODE}/Scripts/Mission11.cpp
+    ${CODE}/Scripts/MissionDemo.cpp
+    ${CODE}/Scripts/MissionX0.cpp
+    ${CODE}/Scripts/ScriptFactory.cpp
+    ${CODE}/Scripts/ScriptRegistrar.cpp
+    ${CODE}/Scripts/Test_BMG.cpp
+    ${CODE}/Scripts/Test_Cinematic.cpp
+    ${CODE}/Scripts/Test_DAK.cpp
+    ${CODE}/Scripts/Test_DAY.cpp
+    ${CODE}/Scripts/Test_DLS.cpp
+    ${CODE}/Scripts/Test_DME.cpp
+    ${CODE}/Scripts/Test_GTH.cpp
+    ${CODE}/Scripts/Test_JDG_EVA.cpp
+    ${CODE}/Scripts/Test_PDS.cpp
+    ${CODE}/Scripts/Test_RAD.cpp
+    ${CODE}/Scripts/Test_RMV.cpp
+    ${CODE}/Scripts/Test_RMV_Toolkit.cpp
+    ${CODE}/Scripts/Toolkit.cpp
+    ${CODE}/Scripts/Toolkit_Actions.cpp
+    ${CODE}/Scripts/Toolkit_Animations.cpp
+    ${CODE}/Scripts/Toolkit_Broadcaster.cpp
+    ${CODE}/Scripts/Toolkit_Explosions.cpp
+    ${CODE}/Scripts/Toolkit_Objectives.cpp
+    ${CODE}/Scripts/Toolkit_Objects.cpp
+    ${CODE}/Scripts/Toolkit_Powerup.cpp
+    ${CODE}/Scripts/Toolkit_Siege.cpp
+    ${CODE}/Scripts/Toolkit_Sounds.cpp
+    ${CODE}/Scripts/Toolkit_Spawners.cpp
+    ${CODE}/Scripts/Toolkit_Triggers.cpp
+    ${CODE}/Scripts/mission08.cpp
+    ${CODE}/Scripts/scripts.cpp
+    ${CODE}/Scripts/strtrim.cpp
+)

@@ -74,7 +74,12 @@ class	ScriptClass : public GameObjObserverClass
 /*
 ** DLL import/export macros
 */
-#ifdef BUILDING_DLL
+#if !defined(_MSC_VER)
+	// Port: scripts are linked into the game, not loaded from scripts.dll.
+	// The game reaches them through LoadLibrary/GetProcAddress, which
+	// Code/Platform answers from a table the Scripts library registers.
+	#define	SCRIPT_DLL_FUNCT extern "C"
+#elif defined(BUILDING_DLL)
 	#define	SCRIPT_DLL_FUNCT extern "C" _declspec(dllexport)
 #else
 	#define	SCRIPT_DLL_FUNCT _declspec(dllimport)
