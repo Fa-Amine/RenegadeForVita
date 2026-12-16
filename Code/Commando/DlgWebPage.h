@@ -39,7 +39,7 @@
 
 #include "dialogbase.h"
 #include <atlbase.h>
-#include <WWLib\Notify.h>
+#include <wwlib/Notify.h>
 
 class WebBrowser;
 class WebEvent;

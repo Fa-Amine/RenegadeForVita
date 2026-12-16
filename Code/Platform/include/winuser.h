@@ -254,4 +254,15 @@ static inline BOOL PeekMessage(MSG *msg, HWND hwnd, UINT first, UINT last, UINT 
 	return FALSE;
 }
 
+
+/* "DLLs". The port links everything into one program, so a library that was
+** a DLL on Windows (scripts.dll) registers its exported functions at startup
+** with ww_register_library, and LoadLibrary / GetProcAddress find them there. */
+typedef void (*FARPROC)(void);
+struct ww_library_export { const char *name; FARPROC function; };
+void    ww_register_library(const char *file_name, const ww_library_export *exports);
+HMODULE LoadLibrary(const char *file_name);
+FARPROC GetProcAddress(HMODULE module, const char *name);
+BOOL    FreeLibrary(HMODULE module);
+
 #endif

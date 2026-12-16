@@ -43,6 +43,21 @@ def main():
                         # System-style include: only fix it if it names one
                         # of our own headers (in a different case).
                         if '/' in raw or '\\' in raw:
+                            # A path such as <WWLib\Notify.h>: fix it if it
+                            # names one of our folders under Code/.
+                            cur, parts = code, []
+                            for part in raw.replace('\\', '/').split('/'):
+                                if not part:
+                                    continue
+                                match = [f for f in os.listdir(cur) if f.lower() == part.lower()] if os.path.isdir(cur) else []
+                                if not match:
+                                    return m.group(0)
+                                real = part if part in match else match[0]
+                                parts.append(real)
+                                cur = os.path.join(cur, real)
+                            fixed = '/'.join(parts)
+                            if fixed != raw:
+                                return m.group(1) + fixed.encode('latin-1') + m.group(3)
                             return m.group(0)
                         hits = [index[(d, raw.lower())] for d in search_dirs if (d, raw.lower()) in index]
                         if hits and raw not in hits:

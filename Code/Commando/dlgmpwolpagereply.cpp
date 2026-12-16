@@ -40,7 +40,7 @@
 #include "WOLLogonMgr.h"
 #include "resource.h"
 #include "ConsoleMode.h"
-#include <WWUI\ListCtrl.h>
+#include <wwui/listctrl.h>
 
 DlgWOLPageReply* DlgWOLPageReply::_mInstance = NULL;
 

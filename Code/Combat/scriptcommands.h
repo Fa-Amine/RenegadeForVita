@@ -136,8 +136,24 @@ typedef struct {
 	void ( * Action_Face_Location )( GameObject * obj, const ActionParamsStruct & params );
 	void ( * Action_Dock )( GameObject * obj, const ActionParamsStruct & params );
 	void ( * Action_Follow_Input )( GameObject * obj, const ActionParamsStruct & params );
+#ifdef __GNUC__
 
+	// Port: standard C++ allows no default arguments on function pointers, so
+
+	// this pointer-sized wrapper carries them (same layout as the pointer).
+
+	struct Modify_Action_Fn {
+
+		void (*fn)( GameObject * obj, int action_id, const ActionParamsStruct & params, bool modify_move, bool modify_attack );
+
+		Modify_Action_Fn &operator=(void (*f)( GameObject * obj, int action_id, const ActionParamsStruct & params, bool modify_move, bool modify_attack )) { fn = f; return *this; }
+
+		void operator()( GameObject * obj, int action_id, const ActionParamsStruct & params, bool modify_move = true, bool modify_attack = true ) const { fn( obj, action_id, params, modify_move, modify_attack ); }
+
+	} Modify_Action;
+#else
 	void ( * Modify_Action )( GameObject * obj, int action_id, const ActionParamsStruct & params, bool modify_move = true, bool modify_attack = true );
+#endif
 
 	// Action information queries
 	int	( * Get_Action_ID )( GameObject * obj );
@@ -171,11 +187,31 @@ typedef struct {
 	void	( * Start_Timer )( GameObject * obj, ScriptClass * script, float duration, int timer_id );
 
 	// Weapons
+#ifdef __GNUC__
+	// Port: standard C++ allows no default arguments on function pointers, so
+	// this pointer-sized wrapper carries them (same layout as the pointer).
+	struct Trigger_Weapon_Fn {
+		void (*fn)( GameObject * obj, bool trigger, const Vector3 & target, bool primary );
+		Trigger_Weapon_Fn &operator=(void (*f)( GameObject * obj, bool trigger, const Vector3 & target, bool primary )) { fn = f; return *this; }
+		void operator()( GameObject * obj, bool trigger, const Vector3 & target, bool primary = true ) const { fn( obj, trigger, target, primary ); }
+	} Trigger_Weapon;
+#else
 	void	( * Trigger_Weapon )( GameObject * obj, bool trigger, const Vector3 & target, bool primary = true );
+#endif
 	void	( * Select_Weapon )( GameObject * obj, const char * weapon_name );
 
 	// Custom Script
+#ifdef __GNUC__
+	// Port: standard C++ allows no default arguments on function pointers, so
+	// this pointer-sized wrapper carries them (same layout as the pointer).
+	struct Send_Custom_Event_Fn {
+		void (*fn)( GameObject * from, GameObject * to, int type, int param, float delay );
+		Send_Custom_Event_Fn &operator=(void (*f)( GameObject * from, GameObject * to, int type, int param, float delay )) { fn = f; return *this; }
+		void operator()( GameObject * from, GameObject * to, int type = 0, int param = 0, float delay = 0 ) const { fn( from, to, type, param, delay ); }
+	} Send_Custom_Event;
+#else
 	void	( * Send_Custom_Event )( GameObject * from, GameObject * to, int type = 0, int param = 0, float delay = 0 );
+#endif
 	void	( * Send_Damaged_Event )( GameObject * object, GameObject * damager );
 
 	// Random Numbers
@@ -187,7 +223,17 @@ typedef struct {
 
 	// Object Display
 	void	( * Set_Model )( GameObject * obj, const char * model_name );
+#ifdef __GNUC__
+	// Port: standard C++ allows no default arguments on function pointers, so
+	// this pointer-sized wrapper carries them (same layout as the pointer).
+	struct Set_Animation_Fn {
+		void (*fn)( GameObject * obj, const char * anim_name, bool looping, const char * sub_obj_name, float start_frame, float end_frame, bool is_blended );
+		Set_Animation_Fn &operator=(void (*f)( GameObject * obj, const char * anim_name, bool looping, const char * sub_obj_name, float start_frame, float end_frame, bool is_blended )) { fn = f; return *this; }
+		void operator()( GameObject * obj, const char * anim_name, bool looping, const char * sub_obj_name = NULL, float start_frame = 0.0F, float end_frame = -1.0F, bool is_blended = false ) const { fn( obj, anim_name, looping, sub_obj_name, start_frame, end_frame, is_blended ); }
+	} Set_Animation;
+#else
 	void	( * Set_Animation )( GameObject * obj, const char * anim_name, bool looping, const char * sub_obj_name = NULL, float start_frame = 0.0F, float end_frame = -1.0F, bool is_blended = false );
+#endif
 	void	( * Set_Animation_Frame )( GameObject * obj, const char * anim_name, int frame );
 
 	// Sounds
@@ -199,7 +245,17 @@ typedef struct {
 	int	( * Create_3D_Sound_At_Bone )( const char * sound_preset_name, GameObject * obj, const char * bone_name );
 	int	( * Create_Logical_Sound )( GameObject * creator, int type, const Vector3 & position, float radius );	
 	void	( * Start_Sound )( int sound_id );
+#ifdef __GNUC__
+	// Port: standard C++ allows no default arguments on function pointers, so
+	// this pointer-sized wrapper carries them (same layout as the pointer).
+	struct Stop_Sound_Fn {
+		void (*fn)( int sound_id, bool destroy_sound );
+		Stop_Sound_Fn &operator=(void (*f)( int sound_id, bool destroy_sound )) { fn = f; return *this; }
+		void operator()( int sound_id, bool destroy_sound = true ) const { fn( sound_id, destroy_sound ); }
+	} Stop_Sound;
+#else
 	void	( * Stop_Sound )( int sound_id, bool destroy_sound = true );
+#endif
 	void	( * Monitor_Sound )( GameObject * game_obj, int sound_id );
 	void	( * Set_Background_Music )( const char * wav_filename );
 	void	( * Fade_Background_Music )( const char * wav_filename, int fade_out_time, int fade_in_time );
@@ -226,7 +282,17 @@ typedef struct {
 	// Get the Star
 	GameObject * ( * Get_The_Star )( void );
 	GameObject * ( * Get_A_Star )( const Vector3 & pos );
+#ifdef __GNUC__
+	// Port: standard C++ allows no default arguments on function pointers, so
+	// this pointer-sized wrapper carries them (same layout as the pointer).
+	struct Find_Closest_Soldier_Fn {
+		GameObject * (*fn)( const Vector3 & pos, float min_dist, float max_dist, bool only_human );
+		Find_Closest_Soldier_Fn &operator=(GameObject * (*f)( const Vector3 & pos, float min_dist, float max_dist, bool only_human )) { fn = f; return *this; }
+		GameObject * operator()( const Vector3 & pos, float min_dist, float max_dist, bool only_human = true ) const { return fn( pos, min_dist, max_dist, only_human ); }
+	} Find_Closest_Soldier;
+#else
 	GameObject * ( * Find_Closest_Soldier )( const Vector3 & pos, float min_dist, float max_dist, bool only_human = true );
+#endif
 	bool		    ( * Is_A_Star )( GameObject * obj );
 
 	// Object Control
@@ -238,13 +304,53 @@ typedef struct {
 
 	// Visibility
 	bool	( * Is_Object_Visible)( GameObject * looker, GameObject * obj );
+#ifdef __GNUC__
+	// Port: standard C++ allows no default arguments on function pointers, so
+	// this pointer-sized wrapper carries them (same layout as the pointer).
+	struct Enable_Enemy_Seen_Fn {
+		void (*fn)( GameObject * obj, bool enable );
+		Enable_Enemy_Seen_Fn &operator=(void (*f)( GameObject * obj, bool enable )) { fn = f; return *this; }
+		void operator()( GameObject * obj, bool enable = true ) const { fn( obj, enable ); }
+	} Enable_Enemy_Seen;
+#else
 	void	( * Enable_Enemy_Seen)( GameObject * obj, bool enable = true );
+#endif
 
 	// Display Text
+#ifdef __GNUC__
+	// Port: standard C++ allows no default arguments on function pointers, so
+	// this pointer-sized wrapper carries them (same layout as the pointer).
+	struct Set_Display_Color_Fn {
+		void (*fn)( unsigned char red, unsigned char green, unsigned char blue );
+		Set_Display_Color_Fn &operator=(void (*f)( unsigned char red, unsigned char green, unsigned char blue )) { fn = f; return *this; }
+		void operator()( unsigned char red = 255, unsigned char green = 255, unsigned char blue = 255 ) const { fn( red, green, blue ); }
+	} Set_Display_Color;
+#else
 	void	(*	Set_Display_Color )( unsigned char red = 255, unsigned char green = 255, unsigned char blue = 255 );
+#endif
 	void	(*	Display_Text )( int string_id );
+#ifdef __GNUC__
+	// Port: standard C++ allows no default arguments on function pointers, so
+	// this pointer-sized wrapper carries them (same layout as the pointer).
+	struct Display_Float_Fn {
+		void (*fn)( float value, const char * format );
+		Display_Float_Fn &operator=(void (*f)( float value, const char * format )) { fn = f; return *this; }
+		void operator()( float value, const char * format = "%f" ) const { fn( value, format ); }
+	} Display_Float;
+#else
 	void	(*	Display_Float )( float value, const char * format = "%f" );
+#endif
+#ifdef __GNUC__
+	// Port: standard C++ allows no default arguments on function pointers, so
+	// this pointer-sized wrapper carries them (same layout as the pointer).
+	struct Display_Int_Fn {
+		void (*fn)( int value, const char * format );
+		Display_Int_Fn &operator=(void (*f)( int value, const char * format )) { fn = f; return *this; }
+		void operator()( int value, const char * format = "%d" ) const { fn( value, format ); }
+	} Display_Int;
+#else
 	void	(*	Display_Int )( int value, const char * format = "%d" );
+#endif
 
 	// SaveLoad
 	void	(*	Save_Data )( ScriptSaver & saver, int id, int size, void * data );
@@ -284,14 +390,50 @@ typedef struct {
 	float	(* Get_Safe_Flight_Height )( float x_pos, float y_pos );
 
 	// Explosions
+#ifdef __GNUC__
+	// Port: standard C++ allows no default arguments on function pointers, so
+	// this pointer-sized wrapper carries them (same layout as the pointer).
+	struct Create_Explosion_Fn {
+		void (*fn)( const char * explosion_def_name, const Vector3 & pos, GameObject * creator );
+		Create_Explosion_Fn &operator=(void (*f)( const char * explosion_def_name, const Vector3 & pos, GameObject * creator )) { fn = f; return *this; }
+		void operator()( const char * explosion_def_name, const Vector3 & pos, GameObject * creator = NULL ) const { fn( explosion_def_name, pos, creator ); }
+	} Create_Explosion;
+#else
 	void	(* Create_Explosion )( const char * explosion_def_name, const Vector3 & pos, GameObject * creator = NULL );
+#endif
+#ifdef __GNUC__
+	// Port: standard C++ allows no default arguments on function pointers, so
+	// this pointer-sized wrapper carries them (same layout as the pointer).
+	struct Create_Explosion_At_Bone_Fn {
+		void (*fn)( const char * explosion_def_name, GameObject * object, const char * bone_name, GameObject * creator );
+		Create_Explosion_At_Bone_Fn &operator=(void (*f)( const char * explosion_def_name, GameObject * object, const char * bone_name, GameObject * creator )) { fn = f; return *this; }
+		void operator()( const char * explosion_def_name, GameObject * object, const char * bone_name, GameObject * creator = NULL ) const { fn( explosion_def_name, object, bone_name, creator ); }
+	} Create_Explosion_At_Bone;
+#else
 	void	(* Create_Explosion_At_Bone )( const char * explosion_def_name, GameObject * object, const char * bone_name, GameObject * creator = NULL );
+#endif
 
 	// HUD
 	void	(* Enable_HUD )( bool enable );
 	void	(* Mission_Complete )( bool success );
+#ifdef __GNUC__
 
+	// Port: standard C++ allows no default arguments on function pointers, so
+
+	// this pointer-sized wrapper carries them (same layout as the pointer).
+
+	struct Give_PowerUp_Fn {
+
+		void (*fn)( GameObject * obj, const char * preset_name, bool display_on_hud );
+
+		Give_PowerUp_Fn &operator=(void (*f)( GameObject * obj, const char * preset_name, bool display_on_hud )) { fn = f; return *this; }
+
+		void operator()( GameObject * obj, const char * preset_name, bool display_on_hud = false ) const { fn( obj, preset_name, display_on_hud ); }
+
+	} Give_PowerUp;
+#else
 	void	(* Give_PowerUp )( GameObject * obj, const char * preset_name, bool display_on_hud = false );
+#endif
 
 	// Administration
 	void (*Innate_Disable)(GameObject* object);
@@ -303,7 +445,17 @@ typedef struct {
 	bool	(* Innate_Soldier_Enable_Footsteps_Heard )( GameObject * obj, bool state );
 	bool	(* Innate_Soldier_Enable_Bullet_Heard )( GameObject * obj, bool state );
 	bool	(* Innate_Soldier_Enable_Actions )( GameObject * obj, bool state );
+#ifdef __GNUC__
+	// Port: standard C++ allows no default arguments on function pointers, so
+	// this pointer-sized wrapper carries them (same layout as the pointer).
+	struct Set_Innate_Soldier_Home_Location_Fn {
+		void (*fn)( GameObject * obj, const Vector3& home_pos, float home_radius );
+		Set_Innate_Soldier_Home_Location_Fn &operator=(void (*f)( GameObject * obj, const Vector3& home_pos, float home_radius )) { fn = f; return *this; }
+		void operator()( GameObject * obj, const Vector3& home_pos, float home_radius = 999999 ) const { fn( obj, home_pos, home_radius ); }
+	} Set_Innate_Soldier_Home_Location;
+#else
 	void	(* Set_Innate_Soldier_Home_Location )( GameObject * obj, const Vector3& home_pos, float home_radius = 999999 );
+#endif
 	void	(* Set_Innate_Aggressiveness )( GameObject * obj, float aggressiveness );
 	void	(* Set_Innate_Take_Cover_Probability )( GameObject * obj, float probability );
 	void	(* Set_Innate_Is_Stationary )( GameObject * obj, bool stationary );
@@ -314,14 +466,44 @@ typedef struct {
 	void	(* Innate_Force_State_Enemy_Seen )( GameObject * obj, GameObject * enemy );
 
 	// Control of StaticAnimPhys
+#ifdef __GNUC__
+	// Port: standard C++ allows no default arguments on function pointers, so
+	// this pointer-sized wrapper carries them (same layout as the pointer).
+	struct Static_Anim_Phys_Goto_Frame_Fn {
+		void (*fn)( int obj_id, float frame, const char * anim_name );
+		Static_Anim_Phys_Goto_Frame_Fn &operator=(void (*f)( int obj_id, float frame, const char * anim_name )) { fn = f; return *this; }
+		void operator()( int obj_id, float frame, const char * anim_name = NULL ) const { fn( obj_id, frame, anim_name ); }
+	} Static_Anim_Phys_Goto_Frame;
+#else
 	void	(* Static_Anim_Phys_Goto_Frame )( int obj_id, float frame, const char * anim_name = NULL );
+#endif
+#ifdef __GNUC__
+	// Port: standard C++ allows no default arguments on function pointers, so
+	// this pointer-sized wrapper carries them (same layout as the pointer).
+	struct Static_Anim_Phys_Goto_Last_Frame_Fn {
+		void (*fn)( int obj_id, const char * anim_name );
+		Static_Anim_Phys_Goto_Last_Frame_Fn &operator=(void (*f)( int obj_id, const char * anim_name )) { fn = f; return *this; }
+		void operator()( int obj_id, const char * anim_name = NULL ) const { fn( obj_id, anim_name ); }
+	} Static_Anim_Phys_Goto_Last_Frame;
+#else
 	void	(* Static_Anim_Phys_Goto_Last_Frame )( int obj_id, const char * anim_name = NULL );
+#endif
 
 	// Timing
 	unsigned int (* Get_Sync_Time)( void );
 
 	// Objectives
+#ifdef __GNUC__
+	// Port: standard C++ allows no default arguments on function pointers, so
+	// this pointer-sized wrapper carries them (same layout as the pointer).
+	struct Add_Objective_Fn {
+		void (*fn)( int id, int type, int status, int short_description_id, char * description_sound_filename, int long_description_id );
+		Add_Objective_Fn &operator=(void (*f)( int id, int type, int status, int short_description_id, char * description_sound_filename, int long_description_id )) { fn = f; return *this; }
+		void operator()( int id, int type, int status, int short_description_id, char * description_sound_filename = NULL, int long_description_id = 0 ) const { fn( id, type, status, short_description_id, description_sound_filename, long_description_id ); }
+	} Add_Objective;
+#else
 	void	(* Add_Objective)( int id, int type, int status, int short_description_id, char * description_sound_filename = NULL, int long_description_id = 0 );
+#endif
 	void	(* Remove_Objective)( int id );
 	void	(* Set_Objective_Status)( int id, int status );
 	void	(* Change_Objective_Type)( int id, int type );
@@ -331,7 +513,17 @@ typedef struct {
 	void	(* Set_Objective_HUD_Info_Position)( int id, float priority, const char * texture_name, int message_id, const Vector3 & position );
 
 	// Camaera Shakes
+#ifdef __GNUC__
+	// Port: standard C++ allows no default arguments on function pointers, so
+	// this pointer-sized wrapper carries them (same layout as the pointer).
+	struct Shake_Camera_Fn {
+		void (*fn)( const Vector3 & pos, float radius, float intensity, float duration );
+		Shake_Camera_Fn &operator=(void (*f)( const Vector3 & pos, float radius, float intensity, float duration )) { fn = f; return *this; }
+		void operator()( const Vector3 & pos, float radius = 25, float intensity = 0.25f, float duration = 1.5f ) const { fn( pos, radius, intensity, duration ); }
+	} Shake_Camera;
+#else
 	void	(* Shake_Camera)( const Vector3 & pos, float radius = 25, float intensity = 0.25f, float duration = 1.5f );
+#endif
 
 	// Spawners
 	void	(* Enable_Spawner)( int id, bool enable );
@@ -344,7 +536,17 @@ typedef struct {
 	int	(* Get_Difficulty_Level)( void );
 
 	// Keys
+#ifdef __GNUC__
+	// Port: standard C++ allows no default arguments on function pointers, so
+	// this pointer-sized wrapper carries them (same layout as the pointer).
+	struct Grant_Key_Fn {
+		void (*fn)( GameObject* object, int key, bool grant );
+		Grant_Key_Fn &operator=(void (*f)( GameObject* object, int key, bool grant )) { fn = f; return *this; }
+		void operator()( GameObject* object, int key, bool grant = true ) const { fn( object, key, grant ); }
+	} Grant_Key;
+#else
 	void	(* Grant_Key)( GameObject* object, int key, bool grant = true );
+#endif
 	bool	(* Has_Key)( GameObject* object, int key );
 
 	// Hibernation
@@ -353,10 +555,40 @@ typedef struct {
 	void	(* Attach_To_Object_Bone)( GameObject * object, GameObject * host_object, const char * bone_name );
 
 	// Conversation
+#ifdef __GNUC__
+	// Port: standard C++ allows no default arguments on function pointers, so
+	// this pointer-sized wrapper carries them (same layout as the pointer).
+	struct Create_Conversation_Fn {
+		int (*fn)( const char *conversation_name, int priority, float max_dist, bool is_interruptable );
+		Create_Conversation_Fn &operator=(int (*f)( const char *conversation_name, int priority, float max_dist, bool is_interruptable )) { fn = f; return *this; }
+		int operator()( const char *conversation_name, int priority = 0, float max_dist = 0, bool is_interruptable = true ) const { return fn( conversation_name, priority, max_dist, is_interruptable ); }
+	} Create_Conversation;
+#else
 	int	(* Create_Conversation)( const char *conversation_name, int priority = 0, float max_dist = 0, bool is_interruptable = true );
+#endif
+#ifdef __GNUC__
+	// Port: standard C++ allows no default arguments on function pointers, so
+	// this pointer-sized wrapper carries them (same layout as the pointer).
+	struct Join_Conversation_Fn {
+		void (*fn)( GameObject * object, int active_conversation_id, bool allow_move, bool allow_head_turn, bool allow_face );
+		Join_Conversation_Fn &operator=(void (*f)( GameObject * object, int active_conversation_id, bool allow_move, bool allow_head_turn, bool allow_face )) { fn = f; return *this; }
+		void operator()( GameObject * object, int active_conversation_id, bool allow_move = true, bool allow_head_turn = true, bool allow_face = true ) const { fn( object, active_conversation_id, allow_move, allow_head_turn, allow_face ); }
+	} Join_Conversation;
+#else
 	void	(* Join_Conversation)( GameObject * object, int active_conversation_id, bool allow_move = true, bool allow_head_turn = true, bool allow_face = true );
+#endif
 	void	(* Join_Conversation_Facing)( GameObject * object, int active_conversation_id, int obj_id_to_face );
+#ifdef __GNUC__
+	// Port: standard C++ allows no default arguments on function pointers, so
+	// this pointer-sized wrapper carries them (same layout as the pointer).
+	struct Start_Conversation_Fn {
+		void (*fn)( int active_conversation_id, int action_id );
+		Start_Conversation_Fn &operator=(void (*f)( int active_conversation_id, int action_id )) { fn = f; return *this; }
+		void operator()( int active_conversation_id, int action_id = 0 ) const { fn( active_conversation_id, action_id ); }
+	} Start_Conversation;
+#else
 	void	(* Start_Conversation)( int active_conversation_id, int action_id = 0 );
+#endif
 	void	(* Monitor_Conversation)( GameObject * object, int active_conversation_id );
 	void	(* Start_Random_Conversation)( GameObject * object );
 	void	(* Stop_Conversation)( int active_conversation_id );
@@ -367,7 +599,17 @@ typedef struct {
 	void	(* Unlock_Soldier_Facing)( GameObject * object );
 
 	// Apply Damage
+#ifdef __GNUC__
+	// Port: standard C++ allows no default arguments on function pointers, so
+	// this pointer-sized wrapper carries them (same layout as the pointer).
+	struct Apply_Damage_Fn {
+		void (*fn)( GameObject * object, float amount, const char * warhead_name, GameObject * damager );
+		Apply_Damage_Fn &operator=(void (*f)( GameObject * object, float amount, const char * warhead_name, GameObject * damager )) { fn = f; return *this; }
+		void operator()( GameObject * object, float amount, const char * warhead_name, GameObject * damager = NULL ) const { fn( object, amount, warhead_name, damager ); }
+	} Apply_Damage;
+#else
 	void	(* Apply_Damage)( GameObject * object, float amount, const char * warhead_name, GameObject * damager = NULL );
+#endif
 
 	// Soldier
 	void	(* Set_Loiters_Allowed)( GameObject * object, bool allowed );

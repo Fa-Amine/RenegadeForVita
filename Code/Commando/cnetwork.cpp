@@ -89,7 +89,7 @@
 #include "DlgMPConnectionRefused.h"
 
 #include "resource.h"
-#include <WWUI\DialogMgr.h>
+#include <wwui/dialogmgr.h>
 #include "ffactory.h"
 #include "realcrc.h"
 

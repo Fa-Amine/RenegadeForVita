@@ -496,3 +496,35 @@ BOOL RemoveFontResource(const char *path)
 	(void)path;
 	return TRUE;
 }
+
+static void ww_fill_systemtime(const struct tm *t, long ms, SYSTEMTIME *out)
+{
+	out->wYear = (WORD)(t->tm_year + 1900);
+	out->wMonth = (WORD)(t->tm_mon + 1);
+	out->wDayOfWeek = (WORD)t->tm_wday;
+	out->wDay = (WORD)t->tm_mday;
+	out->wHour = (WORD)t->tm_hour;
+	out->wMinute = (WORD)t->tm_min;
+	out->wSecond = (WORD)t->tm_sec;
+	out->wMilliseconds = (WORD)ms;
+}
+
+void GetSystemTime(SYSTEMTIME *out)
+{
+	struct timespec ts;
+	clock_gettime(CLOCK_REALTIME, &ts);
+	time_t secs = ts.tv_sec;
+	struct tm t;
+	gmtime_r(&secs, &t);
+	ww_fill_systemtime(&t, ts.tv_nsec / 1000000, out);
+}
+
+void GetLocalTime(SYSTEMTIME *out)
+{
+	struct timespec ts;
+	clock_gettime(CLOCK_REALTIME, &ts);
+	time_t secs = ts.tv_sec;
+	struct tm t;
+	localtime_r(&secs, &t);
+	ww_fill_systemtime(&t, ts.tv_nsec / 1000000, out);
+}

@@ -89,7 +89,7 @@
 #include "dlgmpwolmain.h"
 #include "specialbuilds.h"
 #include "GameSpy_QnR.h"
-#include <WWUI\ImageCtrl.h>
+#include <wwui/imagectrl.h>
 #include "bandwidthcheck.h"
 
 

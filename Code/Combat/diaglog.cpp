@@ -39,7 +39,7 @@
 #include "wwfile.h"
 #include "timemgr.h"
 
-#include <WTYPES.H>	// for SYSTEMTIME
+#include <windows.h>	// for SYSTEMTIME (was WTYPES.H)
 
 FileClass * _DiagLogFile = NULL;
 
