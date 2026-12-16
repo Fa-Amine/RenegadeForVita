@@ -5,8 +5,8 @@
 ** This header is written from scratch for the port: it declares only the
 ** functions, types and constants that Renegade's code calls, with signatures
 ** worked out from those call sites. The implementation lives in
-** Platform/src/mss_null.cpp. In Stage 1 it is silent (every sound "plays"
-** but makes no noise); a real mixer replaces it in Stage 4.
+** Platform/src/mss_mixer.cpp, a software mixer that plays through
+** ww_audio_out (SDL audio on Linux).
 */
 #ifndef WW_PLATFORM_MSS_H
 #define WW_PLATFORM_MSS_H

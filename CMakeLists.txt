@@ -55,7 +55,8 @@ add_library(platform STATIC
     Code/Platform/src/handles.cpp
     Code/Platform/src/resources.cpp
     Code/Platform/src/wwfont_stb.cpp
-    Code/Platform/src/mss_null.cpp
+    Code/Platform/src/mss_mixer.cpp
+    Code/Platform/src/audio_null.cpp
     Code/Platform/src/d3d8_device.cpp
     Code/Platform/src/d3dx8.cpp
     Code/Platform/src/ww_input.cpp
@@ -89,7 +90,7 @@ if(RENEGADE_USE_SDL)
 endif()
 if(RENEGADE_USE_SDL AND SDL2_INCLUDE_DIR AND SDL2_LIBRARY)
     message(STATUS "Game window: SDL2 (${SDL2_LIBRARY})")
-    target_sources(platform PRIVATE Code/Platform/src/sdl_window.cpp)
+    target_sources(platform PRIVATE Code/Platform/src/sdl_window.cpp Code/Platform/src/audio_sdl.cpp)
     # Drawing: OpenGL 1.x fixed function (32-bit libGL from libgl1:i386).
     find_library(GL_LIBRARY NAMES libGL.so.1 GL HINTS /usr/lib/i386-linux-gnu NO_DEFAULT_PATH)
     if(GL_LIBRARY)
@@ -107,7 +108,7 @@ if(RENEGADE_USE_SDL AND SDL2_INCLUDE_DIR AND SDL2_LIBRARY)
     target_link_libraries(platform PUBLIC ${SDL2_LIBRARY})
 else()
     message(STATUS "Game window: none (SDL2 32-bit not found; see docs/BUILDING.md)")
-    target_sources(platform PRIVATE Code/Platform/src/window_null.cpp)
+    target_sources(platform PRIVATE Code/Platform/src/window_null.cpp Code/Platform/src/audio_out_null.cpp)
     target_sources(platform PRIVATE Code/Platform/src/d3d8_gl_null.cpp)
 endif()
 
@@ -257,6 +258,11 @@ set_tests_properties(renegade_version PROPERTIES PASS_REGULAR_EXPRESSION "[1-9][
 add_executable(font_render_test tests/font_render_test.cpp)
 target_link_libraries(font_render_test PRIVATE platform)
 add_test(NAME font_render_test COMMAND font_render_test)
+
+# Sound: the Miles stand-in decodes and mixes test sounds (no sound card needed).
+add_executable(audio_mixer_test tests/audio_mixer_test.cpp)
+target_link_libraries(audio_mixer_test PRIVATE platform)
+add_test(NAME audio_mixer_test COMMAND audio_mixer_test WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 
 # Window and input (only when SDL was found): fake key, mouse and close events
 # reach the game's input queue as DirectInput codes.
