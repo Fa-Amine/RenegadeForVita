@@ -352,9 +352,15 @@ void Commando_Assert_Handler(const char * message)
 		DebugBreak(); // port: was _asm int 0x03
 	}
 
+#ifdef _MSC_VER
 	if (cDevOptions::ExitThreadOnAssert.Is_True()) {
       ExitThread(1);
    }
+#else
+	// port: ending the thread that asserted (on by default) leaves the
+	// Linux process half-alive when it is the main thread, so the port
+	// logs the assert and carries on instead.
+#endif
 
 #endif // WWDEBUG
 
@@ -485,12 +491,12 @@ static bool Create_Log_File_Name(const StringClass& folder, StringClass& filenam
 {
 	StringClass original(filename);
 	if (!use_numbering) {
-		filename.Format("%s\\%s",folder,original);
+		filename.Format("%s\\%s",WWVA(folder),WWVA(original));
 		return true;
 	}
 	for (int i=0;i<999;++i) {
 		HANDLE file;
-		filename.Format("%s\\%3.3d%s",folder,i,original);
+		filename.Format("%s\\%3.3d%s",WWVA(folder),WWVA(i),WWVA(original));
 		file = CreateFile(filename, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
 		if (file!=INVALID_HANDLE_VALUE) {
 			CloseHandle(file);

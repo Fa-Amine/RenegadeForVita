@@ -396,7 +396,7 @@ void WOLChatMgr::JoinLobby(const RefPtr<ChannelData>& channel)
 			GetLobbyDisplayName(channel, displayName);
 
 			WideStringClass message(0, true);
-			message.Format(TRANSLATE(IDS_CHAT_LOBBYJOIN), displayName);
+			message.Format(WWVA(TRANSLATE(IDS_CHAT_LOBBYJOIN)), WWVA(displayName));
 			DlgWOLWait::DoDialog((const wchar_t*)message, wait);
 			}
 		}
@@ -430,7 +430,7 @@ void WOLChatMgr::LeaveLobby(void)
 		GetLobbyDisplayName(channel, lobbyName);
 
 		WideStringClass title(0, true);
-		title.Format(TRANSLATE(IDS_CHAT_LOBBYLEAVE), lobbyName); 
+		title.Format(WWVA(TRANSLATE(IDS_CHAT_LOBBYLEAVE)), WWVA(lobbyName)); 
 		DlgWOLWait::DoDialog(title, wait);
 		}
 	}
@@ -638,7 +638,7 @@ bool WOLChatMgr::SquelchUser(const RefPtr<UserData>& user, bool onoff)
 		const wchar_t* text = TRANSLATE(stringID);
 
 		WideStringClass message(0, true);
-		message.Format(text, user->GetName());
+		message.Format(WWVA(text), WWVA(user->GetName()));
 		AddMessage(NULL, message, true, true);
 		}
 
@@ -1081,11 +1081,11 @@ void WOLChatMgr::HandleNotification(ChannelEvent& event)
 
 			if (status == ChannelJoined)
 				{
-				message.Format(TRANSLATE(IDS_CHAT_LOBBYJOINED), displayName);
+				message.Format(WWVA(TRANSLATE(IDS_CHAT_LOBBYJOINED)), WWVA(displayName));
 				}
 			else
 				{
-				message.Format(TRANSLATE(IDS_CHAT_LOBBYLEFT), displayName);
+				message.Format(WWVA(TRANSLATE(IDS_CHAT_LOBBYLEFT)), WWVA(displayName));
 				}
 
 			AddMessage(NULL, message, true, true);
@@ -1163,7 +1163,7 @@ void WOLChatMgr::HandleNotification(UserEvent& userEvent)
 			mUserOutList.push_back(user);
 
 			WideStringClass kickMsg(0, true);
-			kickMsg.Format(TRANSLATE(IDS_CHAT_USERKICKED), user->GetName());
+			kickMsg.Format(WWVA(TRANSLATE(IDS_CHAT_USERKICKED)), WWVA(user->GetName()));
 			AddMessage(NULL, kickMsg, true, true);
 
 			Add_Ref();
@@ -1187,7 +1187,7 @@ void WOLChatMgr::HandleNotification(UserEvent& userEvent)
 		case UserEvent::Banned:
 			{
 			WideStringClass banMsg(0, true);
-			banMsg.Format(TRANSLATE(IDS_CHAT_USERBANNED), userEvent.Subject()->GetName());
+			banMsg.Format(WWVA(TRANSLATE(IDS_CHAT_USERBANNED)), WWVA(userEvent.Subject()->GetName()));
 			AddMessage(NULL, banMsg, true, true);
 			}
 			break;
@@ -1202,7 +1202,7 @@ void WOLChatMgr::HandleNotification(UserEvent& userEvent)
 				{
 				// Build a string containing the user's name
 				WideStringClass message(0, true);
-				message.Format(TRANSLATE(IDS_CHAT_LOCATEDUSER), user->GetName());
+				message.Format(WWVA(TRANSLATE(IDS_CHAT_LOCATEDUSER)), WWVA(user->GetName()));
 
 				// Append the description of the user's location
 				WideStringClass location(64, true);

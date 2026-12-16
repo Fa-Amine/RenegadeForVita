@@ -649,8 +649,8 @@ WWINLINE void DX8Wrapper::Set_DX8_Render_State(D3DRENDERSTATETYPE state, unsigne
 		StringClass value_name(0,true);
 		Get_DX8_Render_State_Value_Name(value_name,state,value);
 		SNAPSHOT_SAY(("DX8 - SetRenderState(state: %s, value: %s)\n",
-			Get_DX8_Render_State_Name(state),
-			value_name));
+			WWVA(Get_DX8_Render_State_Name(state)),
+			WWVA(value_name)));
 	}
 #endif
 
@@ -668,9 +668,9 @@ WWINLINE void DX8Wrapper::Set_DX8_Texture_Stage_State(unsigned stage, D3DTEXTURE
 		StringClass value_name(0,true);
 		Get_DX8_Texture_Stage_State_Value_Name(value_name,state,value);
 		SNAPSHOT_SAY(("DX8 - SetTextureStageState(stage: %d, state: %s, value: %s)\n",
-			stage,
-			Get_DX8_Texture_Stage_State_Name(state),
-			value_name));
+			WWVA(stage),
+			WWVA(Get_DX8_Texture_Stage_State_Name(state)),
+			WWVA(value_name)));
 	}
 #endif
 

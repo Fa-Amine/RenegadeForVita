@@ -82,6 +82,13 @@ The `RENEGADE_DATA` environment variable works too. With no data,
 | Sound | `Code/Platform/src/mss_mixer.cpp` stands in for the Miles Sound System: it decodes .wav (PCM and IMA ADPCM) and .mp3 (dr_mp3), mixes every playing sound with volume, pan, speed, loops and 3D distance and direction, and plays the result through SDL audio (`audio_sdl.cpp`). With no sound device, or with `RENEGADE_AUDIO=off`, the same mix runs silently in real time. No reverb or Doppler yet. Checked by `tests/audio_mixer_test.cpp` |
 | `WWOnline`, `SControl`, `BinkMovie` | Build on Linux. Westwood Online stays switched off (its COM objects can never be created). GameSpy, CD-key checks, the IE web browser and Bink video are not in the source release, so `*_null.cpp` stand-ins make them do nothing; cutscenes are skipped for now |
 
+## Debugging tips
+
+- On a crash the game prints its call stack. Turn an address such as `renegade(+0x1d18fe)` into a source line with `addr2line -f -C -e renegade 0x1d18fe`.
+- Failed asserts are logged and the game carries on. Under gdb, the game stops at the assert instead; set `RENEGADE_BREAK_ON_ASSERT=1` to stop even without a debugger.
+- `--quit-after <seconds>` ends the game on its own; the `renegade_startup` test uses it with a placeholder data folder.
+- `RENEGADE_AUDIO=off` turns sound output off.
+
 ## Notes for contributors
 
 - Non-Windows builds compile with `-fshort-wchar`, so `wchar_t` is 16-bit as on

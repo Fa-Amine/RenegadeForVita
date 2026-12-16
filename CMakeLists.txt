@@ -276,6 +276,21 @@ if(RENEGADE_USE_SDL AND SDL2_INCLUDE_DIR AND SDL2_LIBRARY)
     add_test(NAME window_input_test COMMAND window_input_test)
 endif()
 
+# Start-up: the game runs its main loop for a few seconds on a virtual screen
+# with a placeholder data folder (an empty always.dat made here, not game
+# data). It fails on any crash; missing strings and models only log asserts.
+if(RENEGADE_USE_SDL AND SDL2_INCLUDE_DIR AND SDL2_LIBRARY AND GL_LIBRARY)
+    find_program(XVFB_RUN_STARTUP xvfb-run)
+    if(XVFB_RUN_STARTUP)
+        file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/startup-test-data/data)
+        file(TOUCH ${CMAKE_CURRENT_BINARY_DIR}/startup-test-data/data/always.dat)
+        add_test(NAME renegade_startup
+            COMMAND ${XVFB_RUN_STARTUP} -a -s "-screen 0 1024x768x24"
+                $<TARGET_FILE:renegade> --data ${CMAKE_CURRENT_BINARY_DIR}/startup-test-data --quit-after 8)
+        set_tests_properties(renegade_startup PROPERTIES ENVIRONMENT "RENEGADE_AUDIO=off" TIMEOUT 60)
+    endif()
+endif()
+
 # Drawing through OpenGL (only when SDL and libGL were found): renders a few
 # shapes with the Direct3D 8 calls the engine uses and checks the pixels.
 # Uses a virtual screen (xvfb-run) when available, otherwise the desktop.

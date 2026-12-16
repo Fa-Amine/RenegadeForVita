@@ -778,5 +778,19 @@ StringClass::Store_Length (int length)
 	return ;
 }
 
+///////////////////////////////////////////////////////////////////
+//	WWVA (port)
+//
+//	MSVC passed a StringClass through '...' (printf, Format, debug
+// logs) as its one pointer member, so "%s" worked by luck. GCC passes
+// a pointer to a copy instead, which prints garbage. WWVA(x) turns a
+// string class into a plain pointer and passes anything else through
+// unchanged; the port wraps the arguments of every such call in it.
+///////////////////////////////////////////////////////////////////
+template <class T> inline T &WWVA (T &value)						{ return value; }
+template <class T> inline const T &WWVA (const T &value)		{ return value; }
+inline const TCHAR *WWVA (StringClass &value)						{ return value; }
+inline const TCHAR *WWVA (const StringClass &value)				{ return value; }
+
 #endif //__WWSTRING_H
 

@@ -513,7 +513,7 @@ void cNetwork::Compute_Exe_Key(void)
 	//
 	string.Format("RENEGADE %u", BuildInfoClass::Get_Build_Number());
 
-	WWDEBUG_SAY(("File id string: %s\n", string));
+	WWDEBUG_SAY(("File id string: %s\n", WWVA(string)));
 	key_string += string;
 	key_string += " ";
 	ExeCRC = CRCEngine()(string, strlen(string));
@@ -532,7 +532,7 @@ void cNetwork::Compute_Exe_Key(void)
 	//
 	//cMiscUtil::Get_File_Id_String("Data\\strings.tdb", string);
 	string.Format("strings.tdb %u", TranslateDBClass::Get_Version_Number());
-	WWDEBUG_SAY(("File id string: %s\n", string));
+	WWDEBUG_SAY(("File id string: %s\n", WWVA(string)));
 	key_string += string;
 	key_string += " ";
 	StringsCRC = CRCEngine()(string, strlen(string));

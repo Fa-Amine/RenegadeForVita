@@ -98,8 +98,8 @@ cEvictionEvent::Act(void)
 	WideStringClass widestring;
 	widestring.Format(
 		L"%s: %s", 
-		TRANSLATION(IDS_MP_YOU_ARE_EVICTED), 
-		code_string);
+		WWVA(TRANSLATION(IDS_MP_YOU_ARE_EVICTED)), 
+		WWVA(code_string));
    WWASSERT(CombatManager::Get_Message_Window() != NULL);
 
 	//

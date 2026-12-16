@@ -274,9 +274,9 @@ void cTeam::Get_Team_String(int rank, WideStringClass & string) const
 	//GAMESPY
 	//substring.Format(L"%-11s", Name);
 	if (cGameSpyAdmin::Is_Gamespy_Game()) {
-		substring.Format(L"%-36s", Name);
+		substring.Format(L"%-36s", WWVA(Name));
 	} else {
-		substring.Format(L"%-11s", Name);
+		substring.Format(L"%-11s", WWVA(Name));
 	}
    string += substring;
 

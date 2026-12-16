@@ -721,7 +721,7 @@ bool DX8Wrapper::Set_Render_Device(int dev, int width, int height, int bits, int
 	if (windowed != -1)	IsWindowed = (windowed != 0);
 
 	WWDEBUG_SAY(("Attempting Set_Render_Device: name: %s, width: %d, height: %d, windowed: %d\r\n",
-		_RenderDeviceNameTable[CurRenderDevice],ResolutionWidth,ResolutionHeight,(IsWindowed ? 1 : 0)));
+		WWVA(_RenderDeviceNameTable[CurRenderDevice]),WWVA(ResolutionWidth),WWVA(ResolutionHeight),WWVA((IsWindowed ? 1 : 0))));
 
 	WWASSERT(D3DDevice == NULL);
 
@@ -1973,12 +1973,12 @@ void DX8Wrapper::Apply_Render_State_Changes()
 	unsigned mask=TEXTURE0_CHANGED;
 	for (unsigned i=0;i<MAX_TEXTURE_STAGES;++i,mask<<=1) {
 		if (render_state_changed&mask) {
-			SNAPSHOT_SAY(("DX8 - apply texture %d (%s)\n",i,render_state.Textures[i] ? render_state.Textures[i]->Get_Full_Path() : "NULL"));
+			SNAPSHOT_SAY(("DX8 - apply texture %d (%s)\n",WWVA(i),WWVA(render_state.Textures[i] ? render_state.Textures[i]->Get_Full_Path() : "NULL")));
 			if (render_state.Textures[i]) render_state.Textures[i]->Apply(i);
 			else TextureClass::Apply_Null(i);
 		}
 		else {
-			SNAPSHOT_SAY(("DX8 - texture %d not changed (%s)\n",i,render_state.Textures[i] ? render_state.Textures[i]->Get_Full_Path() : "NULL"));
+			SNAPSHOT_SAY(("DX8 - texture %d not changed (%s)\n",WWVA(i),WWVA(render_state.Textures[i] ? render_state.Textures[i]->Get_Full_Path() : "NULL")));
 		}
 	}
 
@@ -2178,7 +2178,7 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture(
 		else {
 			StringClass format_name(0,true);
 			Get_WW3D_Format_Name(format, format_name);
-			WWDEBUG_SAY(("...Texture creation failed. (%d x %d, format: %s, mips: %d\n",width,height,format_name,mip_level_count));
+			WWDEBUG_SAY(("...Texture creation failed. (%d x %d, format: %s, mips: %d\n",WWVA(width),WWVA(height),WWVA(format_name),WWVA(mip_level_count)));
 		}
 
 	}

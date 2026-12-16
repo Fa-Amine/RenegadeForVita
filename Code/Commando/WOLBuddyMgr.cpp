@@ -515,7 +515,7 @@ void WOLBuddyMgr::GetLocationDescription(const RefPtr<UserData>& user, WideStrin
 						channelName = channel->GetName();
 						}
 
-					description.Format(format, channelName);
+					description.Format(WWVA(format), WWVA(channelName));
 					}
 				}
 				break;

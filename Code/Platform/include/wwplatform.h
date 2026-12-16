@@ -335,7 +335,15 @@ BOOL  QueryPerformanceFrequency(LARGE_INTEGER *freq);
 #define OutputDebugStringA OutputDebugString
 
 #include <signal.h>
-#define DebugBreak() raise(SIGTRAP)
+/* Stops in the debugger when one is attached (gdb, VS Code). Without one,
+** SIGTRAP would kill the game, so it only prints a note and carries on, the
+** way "Ignore" did in the Windows assert box. RENEGADE_BREAK_ON_ASSERT=1
+** forces the trap anyway. */
+#ifdef __cplusplus
+extern "C"
+#endif
+void ww_debug_break(void);
+#define DebugBreak() ww_debug_break()
 
 /* Multimedia timer resolution: not needed with clock_gettime. */
 typedef UINT MMRESULT;
@@ -581,6 +589,9 @@ BOOL   FindClose(HANDLE handle);
 /* Resolve a Windows-style path (backslashes, any case) to a real file path.
 ** Returns 'out' on success, or NULL if nothing matched. */
 char *ww_resolve_path(const char *path, char *out, size_t out_size);
+/* Create the folders above 'path' that do not exist yet (reusing folders that
+** exist in another case), so a file can be written there. */
+void ww_make_parent_dirs(const char *path);
 #ifdef __cplusplus
 }
 #endif
