@@ -33,9 +33,7 @@
  *---------------------------------------------------------------------------------------------*
  * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-#if _MSC_VER >= 1000
 #pragma once
-#endif // _MSC_VER >= 1000
 
 #ifndef ALWAYS_H
 #define ALWAYS_H
@@ -147,6 +145,10 @@ template <class T> T max(T a,T b)
 
 #if defined(__WATCOMC__)
 #include	"watcom.h"
+#endif
+
+#if defined(__GNUC__)
+#include	"gcc.h"
 #endif
 
 

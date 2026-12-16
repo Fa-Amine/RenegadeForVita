@@ -34,9 +34,7 @@
  * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-#if defined(_MSC_VER)
 #pragma once
-#endif
 
 #ifndef __DLGLOADSPGAME_H
 #define __DLGLOADSPGAME_H
@@ -44,7 +42,7 @@
 
 #include "menudialog.h"
 #include "resource.h"
-#include "dlgmessagebox.h"
+#include "DlgMessageBox.h"
 
 
 ////////////////////////////////////////////////////////////////

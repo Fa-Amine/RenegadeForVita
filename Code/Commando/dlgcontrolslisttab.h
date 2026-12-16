@@ -34,9 +34,7 @@
  * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-#if defined(_MSC_VER)
 #pragma once
-#endif
 
 #ifndef __DLGCONTROLSLISTTAB_H
 #define __DLGCONTROLSLISTTAB_H
@@ -45,7 +43,7 @@
 #include "childdialog.h"
 #include "resource.h"
 #include "vector.h"
-#include "dlgmessagebox.h"
+#include "DlgMessageBox.h"
 
 
 ////////////////////////////////////////////////////////////////

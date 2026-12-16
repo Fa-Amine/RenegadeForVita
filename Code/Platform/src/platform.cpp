@@ -1,0 +1,438 @@
+/*
+** Command & Conquer Renegade(tm) - Vita / Linux port
+** Win32 service replacements: timers, sleep and debug output.
+** Licensed under the GPL v3, like the rest of the source.
+*/
+#include "wwplatform.h"
+#include <time.h>
+
+static uint64_t ww_now_us(void)
+{
+	struct timespec ts;
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return (uint64_t)ts.tv_sec * 1000000ull + (uint64_t)(ts.tv_nsec / 1000);
+}
+
+extern "C" {
+
+DWORD timeGetTime(void)  { return (DWORD)(ww_now_us() / 1000ull); }
+DWORD GetTickCount(void) { return (DWORD)(ww_now_us() / 1000ull); }
+
+void Sleep(DWORD milliseconds) { usleep((useconds_t)milliseconds * 1000u); }
+
+void OutputDebugString(const char *text) { if (text) fputs(text, stderr); }
+
+BOOL QueryPerformanceCounter(LARGE_INTEGER *count)
+{
+	count->QuadPart = (LONGLONG)ww_now_us();
+	return TRUE;
+}
+
+BOOL QueryPerformanceFrequency(LARGE_INTEGER *freq)
+{
+	freq->QuadPart = 1000000;
+	return TRUE;
+}
+
+}
+
+/*
+** MSVC path helpers. Paths may use either slash; there are no drive letters
+** on these platforms, so drive is always empty (Vita device prefixes such as
+** "ux0:" stay part of the directory).
+*/
+extern "C" void _splitpath(const char *path, char *drive, char *dir, char *fname, char *ext)
+{
+	const char *slash = 0;
+	for (const char *p = path; *p; ++p) if (*p == '/' || *p == '\\') slash = p;
+	const char *base = slash ? slash + 1 : path;
+	const char *dot = strrchr(base, '.');
+	if (drive) drive[0] = 0;
+	if (dir) {
+		size_t n = slash ? (size_t)(base - path) : 0;
+		if (n > _MAX_DIR - 1) n = _MAX_DIR - 1;
+		memcpy(dir, path, n); dir[n] = 0;
+	}
+	if (fname) {
+		size_t n = dot ? (size_t)(dot - base) : strlen(base);
+		if (n > _MAX_FNAME - 1) n = _MAX_FNAME - 1;
+		memcpy(fname, base, n); fname[n] = 0;
+	}
+	if (ext) {
+		if (dot) { strncpy(ext, dot, _MAX_EXT - 1); ext[_MAX_EXT - 1] = 0; }
+		else ext[0] = 0;
+	}
+}
+
+extern "C" void _makepath(char *path, const char *drive, const char *dir, const char *fname, const char *ext)
+{
+	path[0] = 0;
+	if (drive && *drive) strcat(path, drive);
+	if (dir && *dir) {
+		strcat(path, dir);
+		char last = path[strlen(path) - 1];
+		if (last != '/' && last != '\\') strcat(path, "/");
+	}
+	if (fname) strcat(path, fname);
+	if (ext && *ext) {
+		if (*ext != '.') strcat(path, ".");
+		strcat(path, ext);
+	}
+}
+
+/*
+** File helpers. Game data and code refer to files with backslashes and in
+** any case, as on Windows, so every lookup goes through ww_resolve_path,
+** which walks the path one component at a time and matches names without
+** regard to case when the exact name is not there.
+*/
+#include <dirent.h>
+#include <sys/stat.h>
+
+static void ww_normalize_slashes(const char *in, char *out, size_t out_size)
+{
+	size_t i = 0;
+	for (; in[i] && i + 1 < out_size; ++i) out[i] = (in[i] == '\\') ? '/' : in[i];
+	out[i] = 0;
+}
+
+extern "C" char *ww_resolve_path(const char *path, char *out, size_t out_size)
+{
+	char norm[1024];
+	ww_normalize_slashes(path, norm, sizeof(norm));
+	struct stat st;
+	if (stat(norm, &st) == 0) {
+		strncpy(out, norm, out_size - 1); out[out_size - 1] = 0;
+		return out;
+	}
+
+	/* Walk the components, fixing case where needed. */
+	char built[1024];
+	const char *p = norm;
+	size_t len = 0;
+	if (*p == '/') { built[len++] = '/'; ++p; }
+	built[len] = 0;
+	while (*p) {
+		const char *end = strchr(p, '/');
+		size_t comp_len = end ? (size_t)(end - p) : strlen(p);
+		char comp[256];
+		if (comp_len >= sizeof(comp)) return NULL;
+		memcpy(comp, p, comp_len); comp[comp_len] = 0;
+
+		char candidate[1024];
+		snprintf(candidate, sizeof(candidate), "%s%s", built, comp);
+		if (stat(candidate, &st) != 0) {
+			DIR *d = opendir(len ? built : ".");
+			bool found = false;
+			if (d) {
+				struct dirent *e;
+				while ((e = readdir(d)) != NULL) {
+					if (strcasecmp(e->d_name, comp) == 0) {
+						snprintf(candidate, sizeof(candidate), "%s%s", built, e->d_name);
+						found = true;
+						break;
+					}
+				}
+				closedir(d);
+			}
+			if (!found) {
+				/* Not there: keep the rest as given so callers can create it. */
+				snprintf(candidate, sizeof(candidate), "%s%s", built, p);
+				strncpy(out, candidate, out_size - 1); out[out_size - 1] = 0;
+				return NULL;
+			}
+		}
+		len = strlen(candidate);
+		if (len + 2 >= sizeof(built)) return NULL;
+		memcpy(built, candidate, len);
+		p += comp_len;
+		if (*p == '/') { built[len++] = '/'; ++p; }
+		built[len] = 0;
+	}
+	strncpy(out, built, out_size - 1); out[out_size - 1] = 0;
+	return out;
+}
+
+static const char *ww_path_for_write(const char *path, char *buf, size_t size)
+{
+	if (!ww_resolve_path(path, buf, size)) {
+		/* ww_resolve_path left the best guess in buf. */
+		if (!buf[0]) ww_normalize_slashes(path, buf, size);
+	}
+	return buf;
+}
+
+extern "C" {
+
+BOOL DeleteFile(const char *path)
+{
+	char p[1024];
+	return ww_resolve_path(path, p, sizeof(p)) && unlink(p) == 0;
+}
+
+BOOL MoveFile(const char *from, const char *to)
+{
+	char a[1024], b[1024];
+	if (!ww_resolve_path(from, a, sizeof(a))) return FALSE;
+	ww_path_for_write(to, b, sizeof(b));
+	if (access(b, F_OK) == 0) return FALSE;	/* Win32 MoveFile fails if the target exists */
+	return rename(a, b) == 0;
+}
+
+BOOL CopyFile(const char *from, const char *to, BOOL fail_if_exists)
+{
+	char a[1024], b[1024];
+	if (!ww_resolve_path(from, a, sizeof(a))) return FALSE;
+	ww_path_for_write(to, b, sizeof(b));
+	if (fail_if_exists && access(b, F_OK) == 0) return FALSE;
+	FILE *in = fopen(a, "rb");
+	if (!in) return FALSE;
+	FILE *out = fopen(b, "wb");
+	if (!out) { fclose(in); return FALSE; }
+	char buf[16384];
+	size_t n;
+	BOOL ok = TRUE;
+	while ((n = fread(buf, 1, sizeof(buf), in)) > 0) {
+		if (fwrite(buf, 1, n, out) != n) { ok = FALSE; break; }
+	}
+	fclose(in);
+	if (fclose(out) != 0) ok = FALSE;
+	return ok;
+}
+
+DWORD GetFileAttributes(const char *path)
+{
+	char p[1024];
+	struct stat st;
+	if (!ww_resolve_path(path, p, sizeof(p)) || stat(p, &st) != 0) return INVALID_FILE_ATTRIBUTES;
+	DWORD attr = S_ISDIR(st.st_mode) ? FILE_ATTRIBUTE_DIRECTORY : FILE_ATTRIBUTE_NORMAL;
+	if (!(st.st_mode & S_IWUSR)) attr |= FILE_ATTRIBUTE_READONLY;
+	return attr;
+}
+
+BOOL SetFileAttributes(const char *path, DWORD attributes)
+{
+	char p[1024];
+	struct stat st;
+	if (!ww_resolve_path(path, p, sizeof(p)) || stat(p, &st) != 0) return FALSE;
+	mode_t mode = st.st_mode;
+	if (attributes & FILE_ATTRIBUTE_READONLY) mode &= ~(S_IWUSR | S_IWGRP | S_IWOTH);
+	else mode |= S_IWUSR;
+	return chmod(p, mode) == 0;
+}
+
+BOOL CreateDirectory(const char *path, void *security)
+{
+	(void)security;
+	char p[1024];
+	ww_path_for_write(path, p, sizeof(p));
+	return mkdir(p, 0755) == 0;
+}
+
+BOOL RemoveDirectory(const char *path)
+{
+	char p[1024];
+	return ww_resolve_path(path, p, sizeof(p)) && rmdir(p) == 0;
+}
+
+DWORD GetCurrentDirectory(DWORD size, char *buffer)
+{
+	if (!getcwd(buffer, size)) return 0;
+	return (DWORD)strlen(buffer);
+}
+
+BOOL SetCurrentDirectory(const char *path)
+{
+	char p[1024];
+	return ww_resolve_path(path, p, sizeof(p)) && chdir(p) == 0;
+}
+
+}
+
+/*
+** FindFirstFile / FindNextFile. The directory part is resolved like any other
+** path; the file name part is matched case-insensitively with fnmatch, and
+** Windows' "*.*" is treated as "*".
+*/
+#include <fnmatch.h>
+
+struct WWFindState {
+	DIR *dir;
+	char dir_path[1024];
+	char pattern[256];
+};
+
+static BOOL ww_find_next_match(WWFindState *st, WIN32_FIND_DATA *data)
+{
+	struct dirent *e;
+	while ((e = readdir(st->dir)) != NULL) {
+		if (fnmatch(st->pattern, e->d_name, FNM_CASEFOLD) != 0) continue;
+		memset(data, 0, sizeof(*data));
+		strncpy(data->cFileName, e->d_name, MAX_PATH - 1);
+		char full[1300];
+		snprintf(full, sizeof(full), "%s/%s", st->dir_path, e->d_name);
+		struct stat sb;
+		if (stat(full, &sb) == 0) {
+			data->dwFileAttributes = S_ISDIR(sb.st_mode) ? FILE_ATTRIBUTE_DIRECTORY : FILE_ATTRIBUTE_NORMAL;
+			if (!(sb.st_mode & S_IWUSR)) data->dwFileAttributes |= FILE_ATTRIBUTE_READONLY;
+			data->nFileSizeLow = (DWORD)sb.st_size;
+			/* Convert Unix time to a Windows FILETIME (100 ns since 1601). */
+			unsigned long long ft = ((unsigned long long)sb.st_mtime + 11644473600ull) * 10000000ull;
+			data->ftLastWriteTime.dwLowDateTime = (DWORD)ft;
+			data->ftLastWriteTime.dwHighDateTime = (DWORD)(ft >> 32);
+			data->ftCreationTime = data->ftLastAccessTime = data->ftLastWriteTime;
+		}
+		return TRUE;
+	}
+	return FALSE;
+}
+
+extern "C" {
+
+HANDLE FindFirstFile(const char *pattern, WIN32_FIND_DATA *data)
+{
+	char norm[1024];
+	ww_normalize_slashes(pattern, norm, sizeof(norm));
+	char *slash = strrchr(norm, '/');
+	const char *name = slash ? slash + 1 : norm;
+	char dir_part[1024];
+	if (slash) { size_t n = (size_t)(slash - norm); memcpy(dir_part, norm, n); dir_part[n] = 0; if (!n) strcpy(dir_part, "/"); }
+	else strcpy(dir_part, ".");
+
+	WWFindState *st = new WWFindState;
+	if (!ww_resolve_path(dir_part, st->dir_path, sizeof(st->dir_path)) || (st->dir = opendir(st->dir_path)) == NULL) {
+		delete st;
+		return INVALID_HANDLE_VALUE;
+	}
+	if (strcmp(name, "*.*") == 0) strcpy(st->pattern, "*");
+	else { strncpy(st->pattern, name, sizeof(st->pattern) - 1); st->pattern[sizeof(st->pattern) - 1] = 0; }
+
+	if (!ww_find_next_match(st, data)) {
+		closedir(st->dir);
+		delete st;
+		return INVALID_HANDLE_VALUE;
+	}
+	return (HANDLE)st;
+}
+
+BOOL FindNextFile(HANDLE handle, WIN32_FIND_DATA *data)
+{
+	if (!handle || handle == INVALID_HANDLE_VALUE) return FALSE;
+	return ww_find_next_match((WWFindState *)handle, data);
+}
+
+BOOL FindClose(HANDLE handle)
+{
+	if (!handle || handle == INVALID_HANDLE_VALUE) return FALSE;
+	WWFindState *st = (WWFindState *)handle;
+	closedir(st->dir);
+	delete st;
+	return TRUE;
+}
+
+}
+
+extern "C" {
+
+HANDLE CreateFile(const char *path, DWORD access, DWORD share, void *security, DWORD creation, DWORD flags, HANDLE template_file)
+{
+	(void)share; (void)security; (void)flags; (void)template_file;
+	char p[1024];
+	bool exists = ww_resolve_path(path, p, sizeof(p)) != NULL;
+	if (!exists && !p[0]) ww_normalize_slashes(path, p, sizeof(p));
+
+	bool want_write = (access & GENERIC_WRITE) != 0;
+	bool want_read = (access & GENERIC_READ) != 0;
+	const char *mode = NULL;
+	switch (creation) {
+	case CREATE_NEW:
+		if (exists) return INVALID_HANDLE_VALUE;
+		mode = want_read ? "w+b" : "wb";
+		break;
+	case CREATE_ALWAYS:
+	case TRUNCATE_EXISTING:
+		if (creation == TRUNCATE_EXISTING && !exists) return INVALID_HANDLE_VALUE;
+		mode = want_read ? "w+b" : "wb";
+		break;
+	case OPEN_ALWAYS:
+		if (!exists) { FILE *f = fopen(p, "wb"); if (f) fclose(f); }
+		mode = want_write ? (want_read ? "r+b" : "r+b") : "rb";
+		break;
+	case OPEN_EXISTING:
+	default:
+		if (!exists) return INVALID_HANDLE_VALUE;
+		mode = want_write ? "r+b" : "rb";
+		break;
+	}
+	FILE *f = fopen(p, mode);
+	return f ? ww_handle_from_file(f) : INVALID_HANDLE_VALUE;
+}
+
+}
+
+/* Window size: the Vita screen by default, changed by the platform startup. */
+static int ww_window_width = 960;
+static int ww_window_height = 544;
+
+void ww_set_window_size(int width, int height)
+{
+	if (width > 0) ww_window_width = width;
+	if (height > 0) ww_window_height = height;
+}
+
+void ww_get_window_size(int *width, int *height)
+{
+	if (width) *width = ww_window_width;
+	if (height) *height = ww_window_height;
+}
+
+extern "C" {
+
+BOOL ReadFile(HANDLE handle, void *buffer, DWORD count, DWORD *read, void *overlapped)
+{
+	(void)overlapped;
+	FILE *f = ww_handle_file(handle);
+	if (!f) return FALSE;
+	size_t n = fread(buffer, 1, count, f);
+	if (read) *read = (DWORD)n;
+	return !ferror(f);
+}
+
+BOOL WriteFile(HANDLE handle, const void *buffer, DWORD count, DWORD *written, void *overlapped)
+{
+	(void)overlapped;
+	FILE *f = ww_handle_file(handle);
+	if (!f) return FALSE;
+	size_t n = fwrite(buffer, 1, count, f);
+	if (written) *written = (DWORD)n;
+	return n == count;
+}
+
+DWORD GetFileSize(HANDLE handle, DWORD *high)
+{
+	if (high) *high = 0;
+	FILE *f = ww_handle_file(handle);
+	if (!f) return (DWORD)-1;
+	long cur = ftell(f);
+	fseek(f, 0, SEEK_END);
+	long size = ftell(f);
+	fseek(f, cur, SEEK_SET);
+	return (DWORD)size;
+}
+
+DWORD SetFilePointer(HANDLE handle, LONG distance, LONG *distance_high, DWORD method)
+{
+	(void)distance_high;
+	FILE *f = ww_handle_file(handle);
+	if (!f) return (DWORD)-1;
+	int whence = method == FILE_CURRENT ? SEEK_CUR : method == FILE_END ? SEEK_END : SEEK_SET;
+	if (fseek(f, distance, whence) != 0) return (DWORD)-1;
+	return (DWORD)ftell(f);
+}
+
+}
+
+/* Globals that wwlib/win.cpp defines on Windows. */
+HINSTANCE ProgramInstance = NULL;
+HWND      MainWindow = NULL;
+bool      GameInFocus = true;

@@ -28,9 +28,7 @@
  * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-#if defined(_MSC_VER)
 #pragma once
-#endif
 
 #ifndef _PATHFIND_SECTOR_BUILDER_H
 #define _PATHFIND_SECTOR_BUILDER_H
@@ -39,7 +37,7 @@
 #include "matrix3d.h"
 #include "vector.h"
 #include "physcontrol.h"
-#include "pathfindsector.h"
+#include "PathfindSector.h"
 #include "pathfindbodybox.h"
 #include "gridcull.h"
 

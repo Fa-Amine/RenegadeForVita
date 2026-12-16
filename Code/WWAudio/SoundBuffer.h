@@ -35,18 +35,16 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 
-#if defined(_MSC_VER)
 #pragma once
-#endif
 
 #ifndef __SOUNDBUFFER_H
 #define __SOUNDBUFFER_H
 
 #pragma warning (push, 3)
-#include "Mss.H"
+#include "mss.h"
 #pragma warning (pop)
 
-#include "RefCount.H"
+#include "refcount.h"
 
 
 // Forward declarations

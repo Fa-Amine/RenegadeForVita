@@ -34,9 +34,7 @@
  * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-#if defined(_MSC_VER)
 #pragma once
-#endif
 
 #ifndef __DIALOG_BASE_H
 #define __DIALOG_BASE_H
@@ -50,7 +48,7 @@
 #include "widestring.h"
 #include "controladvisesink.h"
 #include "win.h"
-#include "notify.h"
+#include "Notify.h"
 
 ////////////////////////////////////////////////////////////////
 //	Forward declarations

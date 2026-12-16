@@ -53,7 +53,7 @@
 
 
 #include "crandom.h"
-#include "except.h"
+#include "Except.h"
 #include	"nat.h"
 #include	"natsock.h"
 #include	"nataddr.h"
@@ -1809,7 +1809,7 @@ unsigned short FirewallHelperClass::Get_Next_Mangled_Source_Port(unsigned short 
 
 	WWDEBUG_SAY(("FirewallHelper - Returning next mangled port as %d\n", return_port));
 
-	return(unsigned short(return_port));
+	return((unsigned short)(return_port));
 }
 
 

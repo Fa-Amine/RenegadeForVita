@@ -34,15 +34,15 @@
 *
 ******************************************************************************/
 
-#include "DlgQuickMatch.h"
+#include "DlgQuickmatch.h"
 #include "DlgWOLWait.h"
 #include "DlgMessageBox.h"
-#include "DlgMPWolQuickMatchOptions.h"
-#include "Resource.h"
-#include "DialogResource.h"
+#include "dlgmpwolquickmatchoptions.h"
+#include "resource.h"
+#include "dialogresource.h"
 #include "gameinitmgr.h"
 #include "WOLJoinGame.h"
-#include "String_IDs.h"
+#include "string_ids.h"
 #include <WWTranslateDB\TranslateDB.h>
 #include <WWOnline\WaitCondition.h>
 #include <WWUI\ListCtrl.h>

@@ -35,22 +35,22 @@
 
 #include "WOLBuddyMgr.h"
 #include "_globals.h"
-#include "GameInitMgr.h"
-#include "MPSettingsMgr.h"
-#include "DlgMPWolInvitation.h"
-#include "DlgMPWolPageReply.h"
+#include "gameinitmgr.h"
+#include "mpsettingsmgr.h"
+#include "dlgmpwolinvitation.h"
+#include "dlgmpwolpagereply.h"
 #include "DlgMessageBox.h"
 #include "DlgPasswordPrompt.h"
-#include "DlgMPWolChat.h"
+#include "dlgmpwolchat.h"
 #include "WOLChatMgr.h"
 #include "WOLJoinGame.h"
 #include "WOLGameInfo.h"
-#include "consolemode.h"
+#include "ConsoleMode.h"
 #include <WWOnline\WOLChannel.h>
 #include <WWOnline\WOLProduct.h>
 #include <WWLib\Registry.h>
 
-#include "String_IDs.h"
+#include "string_ids.h"
 #include <WWTranslateDB\TranslateDB.h>
 #include <WWDebug\WWDebug.h>
 

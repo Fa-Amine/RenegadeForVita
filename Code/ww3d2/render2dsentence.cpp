@@ -35,6 +35,9 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "render2dsentence.h"
+#if !defined(_WIN32)
+#include "wwfont.h"
+#endif
 #include "surfaceclass.h"
 #include "texture.h"
 #include "wwprofile.h"
@@ -1178,7 +1181,16 @@ FontCharsClass::Store_GDI_Char (WCHAR ch)
 	//	Get the size of the character we just drew
 	//
 	SIZE char_size = { 0 };
+#if !defined(_WIN32)
+	{
+		int cx = 0, cy = 0;
+		WWFont_Char_Size ((WWFont *)GDIFont, ch, &cx, &cy);
+		char_size.cx = cx;
+		char_size.cy = cy;
+	}
+#else
 	::GetTextExtentPoint32W( MemDC, &ch, 1, &char_size );
+#endif
 	int x_pos = 0;
 
 	//
@@ -1193,8 +1205,12 @@ FontCharsClass::Store_GDI_Char (WCHAR ch)
 	//
 	//	Draw the character into the memory DC
 	//
+#if !defined(_WIN32)
+	WWFont_Render_Char ((WWFont *)GDIFont, ch, x_pos, GDIBitmapBits, (((width * 3) + 3) & ~3), width, height);
+#else
 	RECT rect = { 0, 0, width, height };
 	::ExtTextOutW( MemDC, x_pos, 0, ETO_OPAQUE, &rect, &ch, 1, NULL);
+#endif
 
 	//
 	//	Get a pointer to the surface that this character should use
@@ -1311,6 +1327,19 @@ FontCharsClass::Update_Current_Buffer (int char_width)
 void
 FontCharsClass::Create_GDI_Font (const char *font_name)
 {
+#if !defined(_WIN32)
+	// Font rasterizer in Code/Platform (wwfont.h) instead of GDI. The pixel
+	// height matches GDI's at 96 dpi: PointSize * 96 / 72.
+	int line_height = 0;
+	GDIFont = (HFONT)WWFont_Create (font_name, (PointSize * 96 + 36) / 72, IsBold, &line_height);
+	int width	= PointSize * 2;
+	int height	= PointSize * 2;
+	int stride	= (((width * 3) + 3) & ~3);
+	GDIBitmapBits = new uint8[stride * height];
+	memset (GDIBitmapBits, 0, stride * height);
+	CharHeight = line_height;
+	return ;
+#else
 	HDC screen_dc = ::GetDC (NULL);
 
 	//
@@ -1407,6 +1436,7 @@ FontCharsClass::Create_GDI_Font (const char *font_name)
 	//
 	::ReleaseDC (NULL, screen_dc);
 	return ;
+#endif
 }
 
 
@@ -1418,6 +1448,15 @@ FontCharsClass::Create_GDI_Font (const char *font_name)
 void
 FontCharsClass::Free_GDI_Font (void)
 {
+#if !defined(_WIN32)
+	if ( GDIFont != NULL ) {
+		WWFont_Destroy ((WWFont *)GDIFont);
+		GDIFont = NULL;
+	}
+	delete [] GDIBitmapBits;
+	GDIBitmapBits = NULL;
+	return ;
+#else
 	//
 	//	Select the old font back into the DC and delete
 	// our font object
@@ -1447,6 +1486,7 @@ FontCharsClass::Free_GDI_Font (void)
 	}
 
 	return ;
+#endif
 }
 
 
@@ -1524,8 +1564,8 @@ FontCharsClass::Grow_Unicode_Array (WCHAR ch)
 		return ;
 	}
 
-	uint16 first_index	= min( FirstUnicodeChar, ch );
-	uint16 last_index		= max( LastUnicodeChar, ch );
+	uint16 first_index	= min( FirstUnicodeChar, (uint16)ch );
+	uint16 last_index		= max( LastUnicodeChar, (uint16)ch );
 	uint16 count			= (last_index - first_index) + 1;
 
 	//

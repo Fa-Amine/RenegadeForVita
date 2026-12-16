@@ -626,7 +626,7 @@ ListCtrlClass::Find_End_Of_Page (void)
 	//	Scan the entries until we've found the first one
 	// to extend off the page
 	//
-	for (int index = ScrollPos; index < count; index ++) {
+	int index; for (index = ScrollPos; index < count; index ++) {
 		y_pos += RowInfoList[index]->Get_Height ();
 
 		//
@@ -659,7 +659,7 @@ ListCtrlClass::Find_Last_Page_Top_Entry (void)
 	//	Scan backwards from the bottom entry until we've
 	// found one that extends off the top of the page.
 	//
-	for (int index = count - 1; index >= 0; index --) {
+	int index; for (index = count - 1; index >= 0; index --) {
 		y_pos -= RowInfoList[index]->Get_Height ();
 		if (y_pos <= TextRect.Top) {
 			retval = index + 1;
@@ -693,7 +693,7 @@ ListCtrlClass::Update_Scroll_Bar_Visibility (void)
 	//
 	bool needs_scrollbar	= false;
 	float y_pos				= TextRect.Top;
-	for (int index = 0; index < RowInfoList.Count (); index ++) {
+	int index; for (index = 0; index < RowInfoList.Count (); index ++) {
 		y_pos += RowInfoList[index]->Get_Height ();
 		if (y_pos >= TextRect.Bottom) {
 			needs_scrollbar = true;
@@ -1671,7 +1671,7 @@ ListCtrlClass::Update_Row_Height (int row_index)
 	//	Render each column in this row
 	//
 	float x_pos = TextRect.Left;
-	for (int index = 0; index < ColList.Count (); index ++) {
+	int index; for (index = 0; index < ColList.Count (); index ++) {
 
 		//
 		//	Determine how wide this column is
@@ -1746,7 +1746,7 @@ ListCtrlClass::Set_Min_Row_Height (int height)
 	//
 	//	Update each row using this new height information
 	//
-	for (int index = 0; index < RowInfoList.Count (); index ++) {
+	int index; for (index = 0; index < RowInfoList.Count (); index ++) {
 		Update_Row_Height (index);
 	}
 
@@ -1950,7 +1950,7 @@ ListCtrlClass::Delete_All_Entries (void)
 	//
 	//	Delete each of our row information sturctures
 	//
-	for (int index = 0; index < RowInfoList.Count (); index ++) {
+	int index; for (index = 0; index < RowInfoList.Count (); index ++) {
 		delete RowInfoList[index];
 	}
 	RowInfoList.Delete_All ();

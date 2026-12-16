@@ -30,8 +30,8 @@
 #include "gameinitmgr.h"
 #include "gamedata.h"
 #include "cnetwork.h"
-#include "dlgmpconnect.h"
-#include "gamespy_qnr.h"
+#include "DlgMPConnect.h"
+#include "GameSpy_QnR.h"
 #include <Gamespy\ghttp.h>
 #include "useroptions.h"
 #include "renegadedialogmgr.h"

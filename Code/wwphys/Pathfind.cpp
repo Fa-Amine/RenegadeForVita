@@ -35,9 +35,9 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 
-#include "pathfind.h"
-#include "pathfindportal.h"
-#include "path.h"
+#include "Pathfind.h"
+#include "PathfindPortal.h"
+#include "Path.h"
 #include "pscene.h"
 #include "boxrobj.h"
 #include "decophys.h"
@@ -45,7 +45,7 @@
 #include "assetmgr.h"
 #include "chunkio.h"
 #include "wwphysids.h"
-#include "pathdebugplotter.h"
+#include "PathDebugPlotter.h"
 #include "persistfactory.h"
 #include "waypath.h"
 #include "waypoint.h"
@@ -271,7 +271,7 @@ PathfindClass::Add_Temporary_Portal
 		//	Check to see if there is already a portal between the two sectors
 		//
 		bool found = false;
-		for (int index = 0; index < sector_from->Get_Portal_Count (); index ++) {
+		int index; for (index = 0; index < sector_from->Get_Portal_Count (); index ++) {
 			PathfindPortalClass *portal = sector_from->Peek_Portal (index);
 			PathfindSectorClass *sector = portal->Peek_Dest_Sector (sector_from);
 
@@ -387,7 +387,7 @@ PathfindClass::Save_Portals (ChunkSaveClass &csave)
 	bool retval = true;
 
 	int count = m_PortalList.Count ();
-	for (int index = 0; index < count && retval; index ++) {		
+	int index; for (index = 0; index < count && retval; index ++) {		
 		PathfindPortalClass *portal = m_PortalList[index];
 
 		//
@@ -838,7 +838,7 @@ PathfindClass::Reset_Sectors (void)
 	//
 	//	Release our hold on each of the sectors
 	//
-	for (int index = 0; index < m_SectorList.Count (); index ++) {
+	int index; for (index = 0; index < m_SectorList.Count (); index ++) {
 		PathfindSectorClass *sector = m_SectorList[index];
 		
 		//
@@ -871,7 +871,7 @@ PathfindClass::Reset_Portals (void)
 	//
 	//	Release our hold on each of the portals
 	//
-	for (int index = 0; index < m_PortalList.Count (); index ++) {
+	int index; for (index = 0; index < m_PortalList.Count (); index ++) {
 		PathfindPortalClass *portal = m_PortalList[index];
 		REF_PTR_RELEASE (portal);
 	}
@@ -1287,7 +1287,7 @@ PathfindClass::Peek_Portal (int portal_index)
 		//
 		//	Try to find the portal in our temporary portal list
 		//
-		for (int index = 0; index < m_TemporaryPortalList.Count (); index ++) {
+		int index; for (index = 0; index < m_TemporaryPortalList.Count (); index ++) {
 			
 			//
 			//	Is this the portal we are looking for?
@@ -1364,7 +1364,7 @@ PathfindClass::Find_Random_Spot
 		//	Loop over all connecting sectors and add any of them that meet
 		// the distance requirements to our list
 		//
-		for (int index = 0; index < start_sector->Get_Portal_Count (); index ++) {
+		int index; for (index = 0; index < start_sector->Get_Portal_Count (); index ++) {
 			PathfindPortalClass *portal		= start_sector->Peek_Portal (index);		
 			PathfindSectorClass *dest_sector	= portal->Peek_Dest_Sector (start_sector);
 			if (dest_sector != NULL) {
@@ -1442,7 +1442,7 @@ PathfindClass::Free_Waypath_Sectors_And_Portals (void)
 	//
 	//	Release our hold on each of the waypath portals
 	//
-	for (int index = 0; index < m_WaypathPortalList.Count (); index ++) {
+	int index; for (index = 0; index < m_WaypathPortalList.Count (); index ++) {
 		PathfindPortalClass *portal = m_WaypathPortalList[index];
 
 		//

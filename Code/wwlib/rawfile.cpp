@@ -252,6 +252,10 @@ RawFileClass::RawFileClass(char const * filename) :
 	Date(0),
 	Time(0)
 {
+#ifdef _UNIX
+	// Fix slashes and case the same way Set_Name does.
+	Set_Name(filename);
+#endif
 }
 
 /***********************************************************************************************
@@ -320,12 +324,13 @@ char const * RawFileClass::Set_Name(char const * filename)
 	** If this is a UNIX build, fix the filename from the DOS-like name passed in
 	*/
 	#ifdef _UNIX
-		for (int i=0; i<Filename.Length(); i++)
-		{
-			if (Filename[i]=='\\')
-				Filename[i]='/';
-			Filename[i]=tolower(Filename[i]);  // don't preserve case
-		}
+		// Use forward slashes, and find the file whatever the case of its
+		// name on disk (Windows paths in the game ignore case). If it does not
+		// exist yet, ww_resolve_path leaves the best guess for creating it.
+		char resolved[1024];
+		resolved[0]=0;
+		ww_resolve_path(filename, resolved, sizeof(resolved));
+		Filename=resolved;
 	#endif
 
 	return(Filename);
@@ -856,17 +861,10 @@ int RawFileClass::Size(void)
 	if (Is_Open()) {
 
       #ifdef _UNIX
-			fpos_t curpos,startpos,endpos;
-			fgetpos(Handle,&curpos);	
-
-			fseek(Handle,0,SEEK_SET);
-			fgetpos(Handle,&startpos);	
-
+			long curpos=ftell(Handle);
 			fseek(Handle,0,SEEK_END);
-			fgetpos(Handle,&endpos);	
-
-			size=endpos-startpos;
-			fsetpos(Handle,&curpos);
+			size=ftell(Handle);
+			fseek(Handle,curpos,SEEK_SET);
 		#else
 			size = GetFileSize(Handle, NULL);
 		#endif

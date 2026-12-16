@@ -34,16 +34,14 @@
  * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-#if defined(_MSC_VER)
 #pragma once
-#endif
 
 #ifndef __DLG_MP_WOL_PAGE_BUDDY_H
 #define __DLG_MP_WOL_PAGE_BUDDY_H
 
 #include "popupdialog.h"
 #include "resource.h"
-#include "wolbuddymgr.h"
+#include "WOLBuddyMgr.h"
 
 ////////////////////////////////////////////////////////////////
 //

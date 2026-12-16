@@ -56,7 +56,7 @@
 #include "pot.h"
 #include "materialeffect.h"
 #include "wwmemlog.h"
-#include "targa.h"
+#include "TARGA.H"
 #include "bitmaphandler.h"
 #include "dx8caps.h"
 #include "vertmaterial.h"
@@ -318,7 +318,7 @@ DynamicShadowTexMgrClass::~DynamicShadowTexMgrClass(void)
 /*
 void DynamicShadowTexMgrClass::Reset(void)
 {
-	for (int i=0; i<ShadowTextures.Length(); i++) {
+	int i; for (i=0; i<ShadowTextures.Length(); i++) {
 		REF_PTR_RELEASE(ShadowTextures[i]);
 	}
 }
@@ -329,7 +329,7 @@ void DynamicShadowTexMgrClass::Reset(void)
 void DynamicShadowTexMgrClass::Set_Max_Simultaneous_Shadows(unsigned int max)
 {
 	int curlen = ShadowTextures.Length();
-	for (int i=max;i<curlen; i++) {
+	int i; for (i=max;i<curlen; i++) {
 		REF_PTR_RELEASE(ShadowTextures[i]);
 	}
 	ShadowTextures.Resize(max);

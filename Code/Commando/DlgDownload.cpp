@@ -37,13 +37,13 @@
 #include "DlgDownload.h"
 #include "DlgMessageBox.h"
 #include "DlgRestart.h"
-#include "Resource.h"
+#include "resource.h"
 #include <WWUI\ProgressCtrl.h>
-#include "String_IDs.h"
+#include "string_ids.h"
 #include <WWTranslateDB\TranslateDB.h>
 #include <WWDebug\WWDebug.h>
 #include "mainloop.h"
-#include "consolemode.h"
+#include "ConsoleMode.h"
 
 #ifdef _MSC_VER
 #pragma warning (push,3)

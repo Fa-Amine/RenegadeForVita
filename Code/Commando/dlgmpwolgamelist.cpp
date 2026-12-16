@@ -34,13 +34,13 @@
  * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-#include "DlgMPWOLGameList.h"
+#include "dlgmpwolgamelist.h"
 #include "specialbuilds.h"
-#include "cNetwork.h"
-#include "BandwidthCheck.h"
-#include "UserOptions.h"
-#include "GameInitMgr.h"
-#include "DlgMPWOLPageBuddy.h"
+#include "cnetwork.h"
+#include "bandwidthcheck.h"
+#include "useroptions.h"
+#include "gameinitmgr.h"
+#include "dlgmpwolpagebuddy.h"
 #include "DlgMessageBox.h"
 #include "DlgPasswordPrompt.h"
 #include <Combat\PlayerType.h>
@@ -53,7 +53,7 @@
 #include <WWUI\ButtonCtrl.h>
 #include <WWUI\CheckBoxCtrl.h>
 #include <WWUI\ListCtrl.h>
-#include "String_IDs.h"
+#include "string_ids.h"
 #include <WWTranslateDB\TranslateDB.h>
 #include "dlgmplanhostoptions.h"
 #include "debug.h"

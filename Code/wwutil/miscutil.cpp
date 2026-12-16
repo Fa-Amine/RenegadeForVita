@@ -182,6 +182,7 @@ void cMiscUtil::Get_File_Id_String(LPCSTR filename, StringClass & str)
 	//
 	// Note... this timedatestamp is not present for all file types...
 	//
+#if defined(_WIN32)
 	IMAGE_FILE_HEADER header = {0};
 	extern bool Get_Image_File_Header(LPCSTR filename, IMAGE_FILE_HEADER *file_header);
 	/*
@@ -191,6 +192,10 @@ void cMiscUtil::Get_File_Id_String(LPCSTR filename, StringClass & str)
 	*/
 	Get_Image_File_Header(filename, &header);
 	int time_date_stamp = header.TimeDateStamp;
+#else
+	// Executables here are not PE files, so there is no link timestamp.
+	int time_date_stamp = 0;
+#endif
 
 	char working_filename[500];
 	strcpy(working_filename, filename);
@@ -307,14 +312,20 @@ int cMiscUtil::Get_Exe_Key(void)
    //
    // Get exe name
    //
+	StringClass string;
+#if defined(_WIN32)
 	char filename[500];
    int succeeded;
 	succeeded = ::GetModuleFileName(NULL, filename, sizeof(filename));
 	::strupr(filename);
 	WWASSERT(succeeded);
       
-	StringClass string;
 	Get_File_Id_String(filename, string);
+#else
+	// The Windows build keys multiplayer version checks on its .exe. Ports
+	// use a fixed id for now; crossplay with Windows will need the PC key.
+	string = "RENEGADE_PORT 1";
+#endif
 
 	//
 	// return the crc of that string as the key

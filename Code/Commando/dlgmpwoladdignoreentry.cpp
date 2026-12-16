@@ -35,7 +35,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 
-#include "DlgMPWolAddIgnoreEntry.h"
+#include "dlgmpwoladdignoreentry.h"
 #include "WOLBuddyMgr.h"
 #include <WWUI\EditCtrl.h>
 #include <WWDebug\WWDebug.h>

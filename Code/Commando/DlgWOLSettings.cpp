@@ -35,9 +35,9 @@
 ******************************************************************************/
 
 #include "DlgWOLSettings.h"
-#include "UserOptions.h"
-#include "RenegadeDialogMgr.h"
-#include "MPSettingsMgr.h"
+#include "useroptions.h"
+#include "renegadedialogmgr.h"
+#include "mpsettingsmgr.h"
 #include "DlgMessageBox.h"
 #include "DlgWOLWait.h"
 #include "DlgWebPage.h"
@@ -50,8 +50,8 @@
 #include <WWUI\ShortcutBarCtrl.h>
 #include "bandwidthcheck.h"
 
-#include "Resource.h"
-#include "String_ids.h"
+#include "resource.h"
+#include "string_ids.h"
 #include <WWTranslateDB\TranslateDB.h>
 
 using namespace WWOnline;

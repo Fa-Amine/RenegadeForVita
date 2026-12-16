@@ -34,16 +34,14 @@
  * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-#if defined(_MSC_VER)
 #pragma once
-#endif
 
 #ifndef __DLG_CONTROL_SAVELOAD_H
 #define __DLG_CONTROL_SAVELOAD_H
 
 
 #include "menudialog.h"
-#include "dlgmessagebox.h"
+#include "DlgMessageBox.h"
 
 
 ////////////////////////////////////////////////////////////////

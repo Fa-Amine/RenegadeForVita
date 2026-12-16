@@ -46,13 +46,15 @@
 #include "crc.h"
 #include "msgstatlist.h"
 #include "wwprofile.h"
-#include "commando\nat.h"
-#include "commando\natter.h"
+#if !defined(WW_NO_ONLINE_SERVICES)
+#include "Commando/nat.h"
+#include "Commando/natter.h"
+#endif
 #include "packetmgr.h"
-#include "bwbalance.h"
+#include "BWBalance.h"
 
 #ifdef WWDEBUG
-#include "combat\crandom.h"
+#include "Combat/crandom.h"
 
 int cConnection::LatencyAddLow = 0;
 int cConnection::LatencyAddHigh = 0;
@@ -346,8 +348,10 @@ void cConnection::Init_As_Server(USHORT server_port, int max_players,
 
       WWASSERT(num_tries < 50 && server_port <= MAX_SERVER_PORT);
 
+#if !defined(WW_NO_ONLINE_SERVICES)
 		// Tell the firewall code that we started a new local server.
 		WOLNATInterface.Set_Server(true);
+#endif
    }
 
 	InitDone = true;
@@ -613,9 +617,9 @@ bool cConnection::Receive_Packet()
 				packet = *LaggedPackets[p];
 				delete LaggedPackets[p];
 				LaggedPackets.Delete(p);
-				LaggedPacketTimes.Delete(p);
+				LaggedPacketTimes.Delete_Index(p);
 				ret_code = LaggedPacketRetCodes[p];
-				LaggedPacketRetCodes.Delete(p);
+				LaggedPacketRetCodes.Delete_Index(p);
 				break;
 			}
 		}
@@ -678,9 +682,11 @@ bool cConnection::Receive_Packet()
 	// Intercept packets intended for the firewall negotiation code.
 	//
    if (packet.Get_Type() == PACKETTYPE_FIREWALL_PROBE) {
+#if !defined(WW_NO_ONLINE_SERVICES)
 		WOLNATInterface.Intercept_Game_Packet(packet);
-		packet.Flush();
       WWDEBUG_SAY(("cConnection:: Packet transferred to WOLNAT interface\n"));
+#endif
+		packet.Flush();
 		return(true);
 	};
 
@@ -2352,7 +2358,7 @@ void cConnection::Service_Send(bool is_urgent)
          //
          // Send any appropriate queued packets
          //
-	      for (SLNode<cPacket> * objnode = p_rhost->Get_Packet_List(UNRELIABLE_SEND_LIST).Head();
+	      SLNode<cPacket> * objnode; for (objnode = p_rhost->Get_Packet_List(UNRELIABLE_SEND_LIST).Head();
             objnode != NULL; objnode = objnode->Next()) {
 
             cPacket * p_packet = objnode->Data();

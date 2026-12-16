@@ -33,7 +33,7 @@
 *
 ******************************************************************************/
 
-#include "Resource.h"
+#include "resource.h"
 #include <WWUI\PopupDialog.h>
 #include <WWLib\Signaler.h>
 

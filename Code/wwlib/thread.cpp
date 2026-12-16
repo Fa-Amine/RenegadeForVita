@@ -19,9 +19,16 @@
 #define _WIN32_WINNT 0x0400
 
 #include "thread.h"
-#include "except.h"
+#include "Except.h"
 #include "wwdebug.h"
+#ifdef _UNIX
+#include <pthread.h>
+#include <sched.h>
+#include <unistd.h>
+#include <sys/syscall.h>
+#else
 #include <process.h>
+#endif
 #include <windows.h>
 #pragma warning ( push )
 #pragma warning ( disable : 4201 )
@@ -50,7 +57,7 @@ void __cdecl ThreadClass::Internal_Thread_Function(void* params)
 {
 	ThreadClass* tc=reinterpret_cast<ThreadClass*>(params);
 	tc->running=true;
-	tc->ThreadID = GetCurrentThreadId();
+	tc->ThreadID = _Get_Current_Thread_ID();
 
 #ifdef _WIN32
 	Register_Thread_ID(tc->ThreadID, tc->ThreadName);
@@ -74,12 +81,31 @@ void __cdecl ThreadClass::Internal_Thread_Function(void* params)
 	tc->ThreadID = 0;
 }
 
+#ifdef _UNIX
+void *ThreadClass::Posix_Thread_Entry(void *params)
+{
+	Internal_Thread_Function(params);
+	return NULL;
+}
+#endif
+
 void ThreadClass::Execute()
 {
 	WWASSERT(!handle);	// Only one thread at a time!
 	#ifdef _UNIX
-		// assert(0);
-		return;
+		// POSIX threads (Linux, and the Vita through VitaSDK's pthread layer).
+		// The engine's work threads are small, so a modest stack is enough.
+		pthread_attr_t attr;
+		pthread_attr_init(&attr);
+		pthread_attr_setstacksize(&attr, 256 * 1024);
+		pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+		pthread_t thread;
+		handle = 1;	// mark as started before the thread runs, like _beginthread's handle
+		if (pthread_create(&thread, &attr, &Posix_Thread_Entry, this) != 0) {
+			handle = 0;
+		}
+		pthread_attr_destroy(&attr);
+		WWDEBUG_SAY(("ThreadClass::Execute: Started thread %s\n", ThreadName));
 	#else
 		handle=_beginthread(&Internal_Thread_Function,0,this);
 		SetThreadPriority((HANDLE)handle,THREAD_PRIORITY_NORMAL+thread_priority);
@@ -90,7 +116,8 @@ void ThreadClass::Execute()
 void ThreadClass::Set_Priority(int priority)
 {
 	#ifdef _UNIX
-		// assert(0);
+		// Thread priorities are not mapped yet; the scheduler default is used.
+		thread_priority=priority;
 		return;
 	#else
 		thread_priority=priority;
@@ -101,8 +128,16 @@ void ThreadClass::Set_Priority(int priority)
 void ThreadClass::Stop(unsigned ms)
 {
 	#ifdef _UNIX
-		// assert(0);
-		return;
+		// POSIX has no safe way to kill a thread, so ask it to stop and wait.
+		running=false;
+		unsigned time=TIMEGETTIME();
+		while (handle) {
+			if ((TIMEGETTIME()-time)>ms) {
+				WWDEBUG_SAY(("ThreadClass::Stop: thread %s did not exit in %u ms\n", ThreadName, ms));
+				break;
+			}
+			sched_yield();
+		}
 	#else
 		running=false;
 		unsigned time=TIMEGETTIME();
@@ -129,7 +164,7 @@ HANDLE test_event = ::CreateEvent (NULL, FALSE, FALSE, "");
 void ThreadClass::Switch_Thread()
 {
 	#ifdef _UNIX
-		return;
+		usleep(1000);
 	#else
 		//	::SwitchToThread ();
 		::WaitForSingleObject (test_event, 1);
@@ -141,7 +176,7 @@ void ThreadClass::Switch_Thread()
 unsigned ThreadClass::_Get_Current_Thread_ID()
 {
 	#ifdef _UNIX
-		return 0;
+		return (unsigned)(uintptr_t)pthread_self();
 	#else
 		return GetCurrentThreadId();
 	#endif

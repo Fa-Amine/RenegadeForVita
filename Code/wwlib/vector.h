@@ -50,9 +50,7 @@
  *   DynamicVectorClass<T>::Uninitialized_Add -- Add an empty place to the vector.             *
  *   DynamicVectorClass<T>::Insert -- insert an object at the desired index                    *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-#if _MSC_VER >= 1000
 #pragma once
-#endif // _MSC_VER >= 1000
 
 #ifndef VECTOR_H
 #define VECTOR_H
@@ -515,7 +513,11 @@ class DynamicVectorClass : public VectorClass<T>
 		bool Delete(T const & object);
 
 		// Delete object at this vector index.
-		bool Delete(int index);
+		bool Delete(int index) { return Delete_Index(index); }
+
+		// Same as Delete(int), for vectors of int where Delete(index) is
+		// ambiguous with Delete(T const &) on standard compilers.
+		bool Delete_Index(int index);
 
 		// Deletes all objects in the vector.
 		void Delete_All(void);
@@ -670,7 +672,7 @@ template<class T>
 bool DynamicVectorClass<T>::Add(T const & object)
 {
 	if (ActiveCount >= Length()) {
-		if ((IsAllocated || !VectorMax) && GrowthStep > 0) {
+		if ((this->IsAllocated || !this->VectorMax) && GrowthStep > 0) {
 			if (!Resize(Length() + GrowthStep)) {
 
 				/*
@@ -716,7 +718,7 @@ template<class T>
 bool DynamicVectorClass<T>::Add_Head(T const & object)
 {
 	if (ActiveCount >= Length()) {
-		if ((IsAllocated || !VectorMax) && GrowthStep > 0) {
+		if ((this->IsAllocated || !this->VectorMax) && GrowthStep > 0) {
 			if (!Resize(Length() + GrowthStep)) {
 
 				/*
@@ -768,7 +770,7 @@ bool DynamicVectorClass<T>::Insert(int index,T const & object)
 	if (index > ActiveCount) return false;
 
 	if (ActiveCount >= Length()) {
-		if ((IsAllocated || !VectorMax) && GrowthStep > 0) {
+		if ((this->IsAllocated || !this->VectorMax) && GrowthStep > 0) {
 			if (!Resize(Length() + GrowthStep)) {
 
 				/*
@@ -844,7 +846,7 @@ bool DynamicVectorClass<T>::Delete(T const & object)
  *   03/10/1995 JLB : Created.                                                                 *
  *=============================================================================================*/
 template<class T>
-bool DynamicVectorClass<T>::Delete(int index)
+bool DynamicVectorClass<T>::Delete_Index(int index)
 {
 	if (index < ActiveCount) {
 		ActiveCount--;
@@ -868,7 +870,7 @@ bool DynamicVectorClass<T>::Delete(int index)
 template<class T>
 void DynamicVectorClass<T>::Delete_All(void) 
 {
-	int len = VectorMax;
+	int len = this->VectorMax;
 	Clear();		// Forces destructor call on each object.
 	Resize(len);
 }

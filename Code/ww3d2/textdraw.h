@@ -33,9 +33,7 @@
  *-------------------------------------------------------------------------*/
 
 
-#if defined(_MSC_VER)
 #pragma once
-#endif
 
 #ifndef TEXTDRAW_H
 #define TEXTDRAW_H
@@ -44,7 +42,7 @@
 #include "dynamesh.h"
 
 // sgc : wwlib and wwmath contain different rect.h files...
-#include "..\wwmath\rect.h"
+#include "../WWMath/rect.h"
 
 class	Font3DInstanceClass;
 

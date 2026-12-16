@@ -34,9 +34,7 @@
  * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-#if defined(_MSC_VER)
 #pragma once
-#endif
 
 #ifndef __PATHNODE_H
 #define __PATHNODE_H
@@ -45,7 +43,7 @@
 #include "refcount.h"
 #include "binheap.h"
 #include "mempool.h"
-#include "pathfindportal.h"
+#include "PathfindPortal.h"
 
 
 /////////////////////////////////////////////////////////////////////////

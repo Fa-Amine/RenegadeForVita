@@ -34,9 +34,9 @@
  * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-#include "DlgMPWOLChat.h"
-#include "RenegadeDialogMgr.h"
-#include "WOLLocaleMgr.h"
+#include "dlgmpwolchat.h"
+#include "renegadedialogmgr.h"
+#include "wollocalemgr.h"
 #include "DlgMessageBox.h"
 #include <WOLAPI\ChatDefs.h>
 #include <WWOnline\WOLChannel.h>
@@ -47,7 +47,7 @@
 #include <WWUI\MenuEntryCtrl.h>
 #include <WWUI\ShortcutBarCtrl.h>
 #include <WW3D2\Render2D.h>
-#include "String_IDs.h"
+#include "string_ids.h"
 #include <WWTranslateDB\TranslateDB.h>
 
 using namespace WWOnline;

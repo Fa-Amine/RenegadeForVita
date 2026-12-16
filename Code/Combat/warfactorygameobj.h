@@ -32,9 +32,7 @@
  * Functions:                                                                                  * 
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-#if defined(_MSC_VER)
 #pragma once
-#endif
 
 #ifndef	__WARFACTORYGAMEOBJ_H
 #define	__WARFACTORYGAMEOBJ_H

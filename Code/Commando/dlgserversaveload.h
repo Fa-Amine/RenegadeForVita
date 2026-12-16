@@ -34,16 +34,14 @@
  * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-#if defined(_MSC_VER)
 #pragma once
-#endif
 
 #ifndef _DLG_SERVER_SAVELOAD_H
 #define _DLG_SERVER_SAVELOAD_H
 
 
 #include "menudialog.h"
-#include "dlgmessagebox.h"
+#include "DlgMessageBox.h"
 #include "translatedb.h"
 #include "string_ids.h"
 

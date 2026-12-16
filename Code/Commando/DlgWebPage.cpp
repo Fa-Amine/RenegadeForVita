@@ -41,9 +41,9 @@
 #include <Combat\DirectInput.h>
 #include <WW3D2\WW3D.h>
 #include "DlgMessageBox.h"
-#include "Resource.h"
+#include "resource.h"
 #include <Combat\String_IDs.h>
-#include "WWDebug.h"
+#include "wwdebug.h"
 
 
 /******************************************************************************

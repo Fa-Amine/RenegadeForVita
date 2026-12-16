@@ -34,16 +34,14 @@
  * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-#if defined(_MSC_VER)
 #pragma once
-#endif
 
 #ifndef __DLG_MP_WOL_DELETE_IGNORE_ENTRY_H
 #define __DLG_MP_WOL_DELETE_IGNORE_ENTRY_H
 
 #include "popupdialog.h"
 #include "resource.h"
-#include "WideString.h"
+#include "widestring.h"
 
 
 ////////////////////////////////////////////////////////////////

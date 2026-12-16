@@ -34,9 +34,7 @@
  * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-#if defined(_MSC_VER)
 #pragma once
-#endif
 
 #ifndef __SOUNDROBJ_H
 #define __SOUNDROBJ_H
@@ -46,7 +44,7 @@
 #include "proto.h"
 #include "w3d_file.h"
 #include "w3derr.h"
-#include "audiblesound.h"
+#include "AudibleSound.h"
 
 
 //////////////////////////////////////////////////////////////////////////////////

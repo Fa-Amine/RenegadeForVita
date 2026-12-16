@@ -34,9 +34,7 @@
  * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-#if defined(_MSC_VER)
 #pragma once
-#endif
 
 #ifndef __EDIT_CTRL_H
 #define __EDIT_CTRL_H
@@ -47,7 +45,7 @@
 #include "bittype.h"
 #include "IMEManager.h"
 #include "IMECandidateCtrl.h"
-#include "ToolTip.h"
+#include "tooltip.h"
 
 ////////////////////////////////////////////////////////////////
 //

@@ -34,9 +34,7 @@
  * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-#if defined(_MSC_VER)
 #pragma once
-#endif
 
 
 #ifndef __PATHFIND_PORTAL_H
@@ -45,8 +43,8 @@
 #include "refcount.h"
 #include "aabox.h"
 #include "wwdebug.h"
-#include "pathfind.h"
-#include "path.h"
+#include "Pathfind.h"
+#include "Path.h"
 #include "waypathposition.h"
 
 

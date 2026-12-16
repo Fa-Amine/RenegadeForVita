@@ -36,15 +36,15 @@
 #include "DlgWOLWait.h"
 #include "DlgMessageBox.h"
 #include "DlgMPConnect.h"
-#include "Nat.h"
-#include "Natter.h"
+#include "nat.h"
+#include "natter.h"
 #include "FirewallWait.h"
-#include "CNetwork.h"
+#include "cnetwork.h"
 #include "WOLGameInfo.h"
 #include <WWOnline\WOLSession.h>
 #include <WWOnline\WOLProduct.h>
 #include <WWOnline\WOLChannel.h>
-#include "String_IDs.h"
+#include "string_ids.h"
 #include <WWTranslateDB\TranslateDB.h>
 #include <WWDebug\WWDebug.h>
 

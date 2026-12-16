@@ -34,12 +34,12 @@
 *
 ******************************************************************************/
 
-#include "dlgmpteamselect.h"
+#include "DlgMPTeamSelect.h"
 #include "wolgmode.h"
 #include "gamedata.h"
-#include "wolgameinfo.h"
-#include "wolloginprofile.h"
-#include "dlgmessagebox.h"
+#include "WOLGameInfo.h"
+#include "WOLLoginProfile.h"
+#include "DlgMessageBox.h"
 #include "renegadedialogmgr.h"
 #include <combat\playertype.h>
 #include <wwonline\wolgameoptions.h>

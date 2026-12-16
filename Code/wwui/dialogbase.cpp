@@ -150,7 +150,7 @@ DialogBaseClass::Start_Dialog (void)
 	//
 	//	Now create the controls
 	//
-	for (int index = 0; index < control_list.Count (); index ++) {
+	int index; for (index = 0; index < control_list.Count (); index ++) {
 
 		ControlDefinitionStruct &info = control_list[index];
 
@@ -317,7 +317,7 @@ DialogBaseClass::End_Dialog (void)
 	//
 	//	Noitify all controls
 	//
-	for (int index = 0; index < ControlList.Count (); index ++) {
+	int index; for (index = 0; index < ControlList.Count (); index ++) {
 		ControlList[index]->On_Destroy ();
 	}
 
@@ -364,7 +364,7 @@ DialogBaseClass::On_Frame_Update (void)
 		//
 		//	Let each control "think"
 		//
-		for (int index = 0; index < ControlList.Count (); index ++) {
+		int index; for (index = 0; index < ControlList.Count (); index ++) {
 			ControlList[index]->On_Frame_Update ();
 		}
 
@@ -395,7 +395,7 @@ DialogBaseClass::Render (void)
 	//	Render each control
 	//
 	if (AreControlsHidden == false) {
-		for (int index = 0; index < ControlList.Count (); index ++) {
+		int index; for (index = 0; index < ControlList.Count (); index ++) {
 			if (ControlList[index]->Is_Visible ()) {
 				ControlList[index]->Render ();
 			}
@@ -1220,7 +1220,7 @@ DialogBaseClass::Find_Next_Group_Control
 			//
 			//	Wrap around to the last control in the group
 			//
-			for (int index = curr_index + 1; index < control_list.Count (); index ++) {
+			int index; for (index = curr_index + 1; index < control_list.Count (); index ++) {
 
 				//
 				//	Is this the start of the next group?
@@ -1248,7 +1248,7 @@ DialogBaseClass::Find_Next_Group_Control
 			//
 			//	Wrap around to the first control in the group
 			//
-			for (int index = curr_index; index >= 0; index --) {
+			int index; for (index = curr_index; index >= 0; index --) {
 				new_index = index;
 
 				//
@@ -1369,7 +1369,7 @@ DialogBaseClass::Find_Control (const Vector2 &mouse_pos)
 	//
 	//	Loop over all the controls
 	//
-	for (int index = control_list.Count () - 1; index >= 0; index --) {
+	int index; for (index = control_list.Count () - 1; index >= 0; index --) {
 
 		//
 		//	Is the mouse over this control?
@@ -1402,7 +1402,7 @@ DialogBaseClass::Find_Focus_Control (void)
 	//
 	//	Loop over all the controls in the list
 	//
-	for (int index = 0; index < ControlList.Count (); index ++) {
+	int index; for (index = 0; index < ControlList.Count (); index ++) {
 		if (DialogMgrClass::Get_Focus () == ControlList[index]) {
 			focus_index = index;
 			break;
@@ -1491,7 +1491,7 @@ DialogBaseClass::Build_Control_List (CONTROL_LIST &list)
 	//
 	//	First off add all the controls on this dialog to the list
 	//
-	for (int index = 0; index < ControlList.Count (); index ++) {
+	int index; for (index = 0; index < ControlList.Count (); index ++) {
 		if (ControlList[index]->Is_Enabled ()) {
 			list.Add (ControlList[index]);
 		}
@@ -1527,7 +1527,7 @@ DialogBaseClass::Set_Rect (const RectClass &rect)
 	//
 	//	Move all the controls
 	//
-	for (int index = 0; index < ControlList.Count (); index ++) {
+	int index; for (index = 0; index < ControlList.Count (); index ++) {
 
 		//
 		//	Offset this control
@@ -1594,7 +1594,7 @@ DialogBaseClass::Set_Default_Focus (void)
 	//
 	//	Set the focus to the first control that wants it
 	//
-	for (int index = 0; index < control_list.Count (); index ++) {
+	int index; for (index = 0; index < control_list.Count (); index ++) {
 		if (control_list[index]->Wants_Focus () && control_list[index]->Is_Enabled ()) {
 			DialogMgrClass::Set_Focus (control_list[index]);
 
@@ -1627,7 +1627,7 @@ DialogBaseClass::On_Mouse_Wheel (int direction)
 
 void DialogBaseClass::Set_Dirty(bool onoff)
 {
-	for (int index = 0; index < ControlList.Count (); index ++) {
+	int index; for (index = 0; index < ControlList.Count (); index ++) {
 		ControlList[index]->Set_Dirty();
 	}
 

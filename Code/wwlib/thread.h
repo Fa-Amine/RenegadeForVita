@@ -19,9 +19,7 @@
 #ifndef THREAD_H
 #define THREAD_H
 
-#if defined(_MSC_VER)
 #pragma once
-#endif
 #ifdef _UNIX
 #include "osdep.h"
 #endif
@@ -99,6 +97,9 @@ protected:
 
 private:
 	static void __cdecl Internal_Thread_Function(void*);
+#ifdef _UNIX
+	static void *Posix_Thread_Entry(void*);
+#endif
 	volatile unsigned long handle;
 	int thread_priority;
 };

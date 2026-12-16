@@ -19,9 +19,7 @@
 #ifndef MUTEX_H
 #define MUTEX_H
 
-#if defined(_MSC_VER)
 #pragma once
-#endif
 
 #include "always.h"
 #include "thread.h"
@@ -123,6 +121,13 @@ class FastCriticalSectionClass
 	{
 		volatile unsigned& nFlag=Flag;
 
+#if !defined(_MSC_VER)
+		// Portable atomic test-and-set (GCC builtins work on x86 and ARM).
+		while (__sync_lock_test_and_set(&nFlag, 1u) != 0) {
+			ThreadClass::Switch_Thread();
+		}
+		return;
+#else
 		#define ts_lock _emit 0xF0
 		assert(((unsigned)&nFlag % 4) == 0);
 
@@ -138,11 +143,16 @@ class FastCriticalSectionClass
 		__asm ts_lock
 		__asm bts dword ptr [ebx], 0
 		__asm jc  The_Bit_Was_Previously_Set_So_Try_Again
+#endif
 	}
 
 	WWINLINE void Thread_Safe_Clear_Flag()
 	{
+#if !defined(_MSC_VER)
+		__sync_lock_release(&Flag);
+#else
 		Flag = 0;
+#endif
 	}
 
 public:

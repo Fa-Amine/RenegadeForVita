@@ -88,7 +88,7 @@
 #include "gamespyadmin.h"
 #include "dlgmpwolmain.h"
 #include "specialbuilds.h"
-#include "gamespy_qnr.h"
+#include "GameSpy_QnR.h"
 #include <WWUI\ImageCtrl.h>
 #include "bandwidthcheck.h"
 

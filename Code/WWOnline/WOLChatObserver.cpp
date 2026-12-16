@@ -55,7 +55,7 @@
 #include "systimer.h"
 #include "specialbuilds.h"
 #include "simplevec.h"
-#include "..\commando\cnetwork.h"
+#include "../Commando/cnetwork.h"
 namespace WOL
 {
 #include <WOLAPI\chatdefs.h>

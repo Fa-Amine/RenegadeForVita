@@ -34,9 +34,7 @@
  * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-#if defined(_MSC_VER)
 #pragma once
-#endif
 
 #ifndef __SAKURABOSS_GAMEOBJ_H
 #define __SAKURABOSS_GAMEOBJ_H
@@ -44,7 +42,7 @@
 #include "vehicle.h"
 #include "damage.h"
 #include "pilot.h"
-#include "path.h"
+#include "Path.h"
 
 
 ////////////////////////////////////////////////////////////////

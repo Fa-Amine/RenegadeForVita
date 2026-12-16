@@ -172,7 +172,7 @@ bool	MixFileFactoryClass::Build_Filename_List (DynamicVectorClass<StringClass> &
 			//	Loop over each saved filename
 			//
 			bool keep_going = true;
-			for (int index = 0; index < file_count && keep_going; index ++) {
+			int index; for (index = 0; index < file_count && keep_going; index ++) {
 				keep_going = false;
 				
 				//
@@ -327,7 +327,7 @@ MixFileFactoryClass::Flush_Changes (void)
 		//
 		//	Add all the remaining files from our file set
 		//
-		for (int index = 0; index < FilenameList.Count (); index ++) {
+		int index; for (index = 0; index < FilenameList.Count (); index ++) {
 			StringClass &filename = FilenameList[index];
 
 			//

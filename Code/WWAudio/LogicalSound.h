@@ -30,17 +30,15 @@
  * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-#if defined(_MSC_VER)
 #pragma once
-#endif
 
 #ifndef __LOGICAL_SOUND_H
 #define __LOGICAL_SOUND_H
 
-#include "SoundSceneObj.H"
-#include "BitType.H"
-#include "Vector3.H"
-#include "Matrix3D.H"
+#include "SoundSceneObj.h"
+#include "bittype.h"
+#include "vector3.h"
+#include "matrix3d.h"
 
 /////////////////////////////////////////////////////////////////////////////////
 //
