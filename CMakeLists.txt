@@ -54,7 +54,7 @@ add_library(platform STATIC
     Code/Platform/src/platform.cpp
     Code/Platform/src/handles.cpp
     Code/Platform/src/resources.cpp
-    Code/Platform/src/wwfont_placeholder.cpp
+    Code/Platform/src/wwfont_stb.cpp
     Code/Platform/src/mss_null.cpp
     Code/Platform/src/d3d8_device.cpp
     Code/Platform/src/d3dx8.cpp
@@ -251,6 +251,12 @@ target_include_directories(menu_resources_test PRIVATE ${CODE}/Commando)
 target_link_libraries(menu_resources_test PRIVATE platform)
 add_test(NAME menu_resources_test COMMAND menu_resources_test)
 set_tests_properties(renegade_version PROPERTIES PASS_REGULAR_EXPRESSION "[1-9][0-9]* mission scripts linked, [1-9][0-9]* menu dialogs")
+
+# Menu text: the TrueType font backend finds a font for "Arial MT" and draws
+# letters into the picture the engine copies into textures.
+add_executable(font_render_test tests/font_render_test.cpp)
+target_link_libraries(font_render_test PRIVATE platform)
+add_test(NAME font_render_test COMMAND font_render_test)
 
 # Window and input (only when SDL was found): fake key, mouse and close events
 # reach the game's input queue as DirectInput codes.
