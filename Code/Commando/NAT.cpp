@@ -47,7 +47,9 @@
 #include	"always.h"
 #include	<windows.h>
 #include "systimer.h"
+#ifdef _MSC_VER
 #include <snmp.h>
+#endif
 #include	<stddef.h>
 #include <process.h>
 
@@ -295,9 +297,13 @@ unsigned int __stdcall FirewallHelperClass::NAT_Thread_Start(void *thisptr)
 
 	Register_Thread_ID(GetCurrentThreadId(), "Firewall thread");
 
+#ifdef _MSC_VER
 	__try {
 		thread_exit_code = ((FirewallHelperClass*)thisptr)->NAT_Thread_Main_Loop();
 	} __except(Exception_Handler(GetExceptionCode(), GetExceptionInformation())) {};
+#else
+	thread_exit_code = ((FirewallHelperClass*)thisptr)->NAT_Thread_Main_Loop();
+#endif
 
 	Unregister_Thread_ID(GetCurrentThreadId(), "Firewall thread");
 
@@ -922,7 +928,7 @@ FirewallHelperClass::FirewallBehaviorType FirewallHelperClass::Detect_Firewall_B
 	/*
 	** Convert the mangler addresses to IPAddressClass format.
 	*/
-	for (int i=0 ; i<num_mangler_addresses ; i++) {
+	int i; for (i =0 ; i<num_mangler_addresses ; i++) {
 		unsigned char addr[4];
 		memcpy(addr, &mangler_addresses[i][0], 4);
 		manglers[i].Set_Address(addr, mangler_port);
@@ -3225,10 +3231,12 @@ int FirewallHelperClass::Negotiate_Port(void)
 /*
 ** Function definitions for the MIB-II entry points.
 */
+#ifdef _MSC_VER // port: SNMP (MIB-II) is Windows-only
 BOOL (__stdcall *SnmpExtensionInitPtr)(IN DWORD dwUpTimeReference, OUT HANDLE *phSubagentTrapEvent, OUT AsnObjectIdentifier *pFirstSupportedRegion);
 BOOL (__stdcall *SnmpExtensionQueryPtr)(IN BYTE bPduType, IN OUT RFC1157VarBindList *pVarBindList, OUT AsnInteger32 *pErrorStatus, OUT AsnInteger32 *pErrorIndex);
 LPVOID (__stdcall *SnmpUtilMemAllocPtr)(IN DWORD bytes);
 VOID (__stdcall *SnmpUtilMemFreePtr)(IN LPVOID pMem);
+#endif // _MSC_VER
 
 typedef struct tConnInfoStruct {
 	unsigned int State;
@@ -3255,6 +3263,10 @@ typedef struct tConnInfoStruct {
  *=============================================================================================*/
 bool FirewallHelperClass::Get_Local_Chat_Connection_Address(void)
 {
+#ifndef _MSC_VER
+	// Port: the connection table comes from Windows SNMP DLLs; not available here.
+	return(false);
+#else
 	/*
 	** Local defines.
 	*/
@@ -3630,6 +3642,7 @@ bool FirewallHelperClass::Get_Local_Chat_Connection_Address(void)
 	ThreadState = THREAD_GET_LOCAL_ADDRESS_DONE;
 
 	return(found);
+#endif // _MSC_VER
 }
 
 

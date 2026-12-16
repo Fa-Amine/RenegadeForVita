@@ -253,6 +253,17 @@ static inline BOOL PeekMessage(MSG *msg, HWND hwnd, UINT first, UINT last, UINT 
 	(void)msg; (void)hwnd; (void)first; (void)last; (void)remove;
 	return FALSE;
 }
+/* The port has no Windows message queue (input arrives through ww_input), so
+** these only exist for code that is written around one. */
+static inline BOOL GetMessage(MSG *msg, HWND, UINT, UINT) { if (msg) memset(msg, 0, sizeof(*msg)); return FALSE; }
+static inline int TranslateAccelerator(HWND, HACCEL, MSG *) { return 0; }
+static inline BOOL IsDialogMessage(HWND, MSG *) { return FALSE; }
+static inline BOOL TranslateMessage(const MSG *) { return FALSE; }
+static inline LRESULT DispatchMessage(const MSG *) { return 0; }
+#define GetMessageA GetMessage
+#define TranslateAcceleratorA TranslateAccelerator
+#define IsDialogMessageA IsDialogMessage
+#define DispatchMessageA DispatchMessage
 
 
 /* "DLLs". The port links everything into one program, so a library that was
@@ -407,6 +418,7 @@ int GetDateFormat(LCID locale, DWORD flags, const SYSTEMTIME *time, const char *
 #define GetTimeFormatA GetTimeFormat
 #define GetDateFormatA GetDateFormat
 BOOL SystemTimeToFileTime(const SYSTEMTIME *in, FILETIME *out);
+BOOL GetFileTime(HANDLE file, FILETIME *creation, FILETIME *last_access, FILETIME *last_write);
 
 /* ---- Processes and windows (slave servers, single instance) ------------ */
 #define STILL_ACTIVE 259

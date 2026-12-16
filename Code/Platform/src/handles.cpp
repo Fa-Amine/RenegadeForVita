@@ -231,4 +231,32 @@ uintptr_t _beginthread(void (*start)(void *), unsigned stack_size, void *arg)
 	return (uintptr_t)h;
 }
 
+/* _beginthreadex runs a function that returns an exit code. The code is
+** dropped: nothing in the game reads it back with GetExitCodeThread. */
+struct ww_thread_ex_args {
+	unsigned (__stdcall *start)(void *);
+	void *arg;
+};
+
+static void ww_thread_ex_trampoline(void *param)
+{
+	ww_thread_ex_args args = *(ww_thread_ex_args *)param;
+	delete (ww_thread_ex_args *)param;
+	args.start(args.arg);
+}
+
+uintptr_t _beginthreadex(void *, unsigned stack_size, unsigned (__stdcall *start)(void *), void *arg, unsigned, unsigned *thread_id)
+{
+	ww_thread_ex_args *args = new ww_thread_ex_args;
+	args->start = start;
+	args->arg = arg;
+	uintptr_t h = _beginthread(ww_thread_ex_trampoline, stack_size, args);
+	if (h == (uintptr_t)-1) {
+		delete args;
+		return 0; /* _beginthreadex reports failure as 0 */
+	}
+	if (thread_id) *thread_id = (unsigned)h;
+	return h;
+}
+
 }

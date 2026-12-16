@@ -47,7 +47,9 @@
 ** BANDTEST_API functions as being imported from a DLL, wheras this DLL sees symbols
 ** defined with this macro as being exported.
 */
-#ifdef BANDTEST_EXPORTS
+#if !defined(_MSC_VER)
+#define BANDTEST_API /* port: linked in statically */
+#elif defined(BANDTEST_EXPORTS)
 #define BANDTEST_API __declspec(dllexport)
 #else
 #define BANDTEST_API __declspec(dllimport)
