@@ -5,6 +5,7 @@
 */
 #include "wwplatform.h"
 #include "winuser.h"
+#include <ctype.h>
 #include <time.h>
 
 static uint64_t ww_now_us(void)
@@ -264,10 +265,25 @@ BOOL SetCurrentDirectory(const char *path)
 
 /*
 ** FindFirstFile / FindNextFile. The directory part is resolved like any other
-** path; the file name part is matched case-insensitively with fnmatch, and
-** Windows' "*.*" is treated as "*".
+** path; the file name part is matched case-insensitively (ww_wildcard_match,
+** since the Vita's C library has no fnmatch), and Windows' "*.*" is "*".
 */
-#include <fnmatch.h>
+static bool ww_wildcard_match(const char *pattern, const char *name)
+{
+	/* '*' matches any run of characters, '?' any one; letters ignore case. */
+	const char *star = NULL, *resume = NULL;
+	while (*name) {
+		if (*pattern == '*') { star = pattern++; resume = name; continue; }
+		if (*pattern == '?' || tolower((unsigned char)*pattern) == tolower((unsigned char)*name)) {
+			pattern++; name++; continue;
+		}
+		if (!star) return false;
+		pattern = star + 1;
+		name = ++resume;
+	}
+	while (*pattern == '*') pattern++;
+	return *pattern == 0;
+}
 
 struct WWFindState {
 	DIR *dir;
@@ -279,7 +295,7 @@ static BOOL ww_find_next_match(WWFindState *st, WIN32_FIND_DATA *data)
 {
 	struct dirent *e;
 	while ((e = readdir(st->dir)) != NULL) {
-		if (fnmatch(st->pattern, e->d_name, FNM_CASEFOLD) != 0) continue;
+		if (!ww_wildcard_match(st->pattern, e->d_name)) continue;
 		memset(data, 0, sizeof(*data));
 		strncpy(data->cFileName, e->d_name, MAX_PATH - 1);
 		char full[1300];
@@ -544,9 +560,11 @@ void GetLocalTime(SYSTEMTIME *out)
 /* ---- Kernel odds and ends used by Commando ------------------------------ */
 
 #include <unistd.h>
+#ifndef __vita__
 #include <pwd.h>
 #include <sys/statvfs.h>
 #include <sys/sysinfo.h>
+#endif
 
 static unsigned long long ww_filetime_value(const FILETIME *ft)
 {
@@ -589,6 +607,11 @@ void GlobalMemoryStatus(MEMORYSTATUS *status)
 {
 	memset(status, 0, sizeof(*status));
 	status->dwLength = sizeof(*status);
+#ifdef __vita__
+	/* The Vita gives a game about 365 MB; say 256 MB is free. */
+	status->dwTotalPhys = 365u * 1024u * 1024u;
+	status->dwAvailPhys = 256u * 1024u * 1024u;
+#else
 	struct sysinfo info;
 	if (sysinfo(&info) == 0) {
 		unsigned long long unit = info.mem_unit ? info.mem_unit : 1;
@@ -598,6 +621,7 @@ void GlobalMemoryStatus(MEMORYSTATUS *status)
 		status->dwTotalPhys = (SIZE_T)(total > cap ? cap : total);
 		status->dwAvailPhys = (SIZE_T)(avail > cap ? cap : avail);
 	}
+#endif
 	status->dwTotalPageFile = status->dwTotalPhys;
 	status->dwAvailPageFile = status->dwAvailPhys;
 	status->dwTotalVirtual = 0x7FFE0000u;
@@ -619,7 +643,11 @@ static BOOL ww_copy_name(const char *name, char *buffer, DWORD *size)
 BOOL GetComputerName(char *buffer, DWORD *size)
 {
 	char host[256];
+#ifdef __vita__
+	strcpy(host, "PSVITA");
+#else
 	if (gethostname(host, sizeof(host)) != 0) strcpy(host, "renegade");
+#endif
 	host[sizeof(host) - 1] = 0;
 	return ww_copy_name(host, buffer, size);
 }
@@ -628,8 +656,12 @@ BOOL GetUserName(char *buffer, DWORD *size)
 {
 	const char *name = getenv("USER");
 	if (name == NULL || name[0] == 0) {
+#ifdef __vita__
+		name = "player";
+#else
 		struct passwd *pw = getpwuid(getuid());
 		name = (pw && pw->pw_name) ? pw->pw_name : "player";
+#endif
 	}
 	return ww_copy_name(name, buffer, size);
 }
@@ -637,7 +669,11 @@ BOOL GetUserName(char *buffer, DWORD *size)
 DWORD GetModuleFileName(HMODULE, char *buffer, DWORD size)
 {
 	if (buffer == NULL || size == 0) return 0;
+#ifdef __vita__
+	ssize_t n = -1;
+#else
 	ssize_t n = readlink("/proc/self/exe", buffer, size - 1);
+#endif
 	if (n < 0) {
 		strncpy(buffer, "renegade", size - 1);
 		n = (ssize_t)strlen(buffer);
@@ -648,6 +684,14 @@ DWORD GetModuleFileName(HMODULE, char *buffer, DWORD size)
 
 BOOL GetDiskFreeSpaceEx(const char *path, ULARGE_INTEGER *caller_free, ULARGE_INTEGER *total, ULARGE_INTEGER *total_free)
 {
+#ifdef __vita__
+	/* Only used to warn about a full disk; report 1 GB free of 4 GB. */
+	(void)path;
+	if (caller_free) caller_free->QuadPart = 1ULL << 30;
+	if (total) total->QuadPart = 4ULL << 30;
+	if (total_free) total_free->QuadPart = 1ULL << 30;
+	return TRUE;
+#else
 	struct statvfs fs;
 	if (statvfs((path && path[0]) ? path : ".", &fs) != 0) return FALSE;
 	unsigned long long block = fs.f_frsize ? fs.f_frsize : fs.f_bsize;
@@ -655,6 +699,7 @@ BOOL GetDiskFreeSpaceEx(const char *path, ULARGE_INTEGER *caller_free, ULARGE_IN
 	if (total) total->QuadPart = fs.f_blocks * block;
 	if (total_free) total_free->QuadPart = fs.f_bfree * block;
 	return TRUE;
+#endif
 }
 
 DWORD GetCurrentProcessId(void) { return (DWORD)getpid(); }
@@ -722,7 +767,9 @@ int GetDateFormat(LCID, DWORD, const SYSTEMTIME *time, const char *, char *out, 
 	return ww_copy_formatted(text, out, size);
 }
 
+#ifndef __vita__
 #include <sys/resource.h>
+#endif
 
 static void ww_set_filetime(FILETIME *ft, unsigned long long v)
 {
@@ -737,11 +784,18 @@ BOOL GetProcessTimes(HANDLE, FILETIME *creation, FILETIME *exit_time, FILETIME *
 	const unsigned long long epoch_diff = 116444736000000000ULL;
 	if (creation) ww_set_filetime(creation, (unsigned long long)ww_process_start_time * 10000000ULL + epoch_diff);
 	if (exit_time) ww_set_filetime(exit_time, 0);
+#ifdef __vita__
+	/* CPU time used, from the C library's clock(). */
+	unsigned long long cpu = (unsigned long long)clock() * 10000000ULL / CLOCKS_PER_SEC;
+	if (kernel) ww_set_filetime(kernel, 0);
+	if (user) ww_set_filetime(user, cpu);
+#else
 	struct rusage usage;
 	memset(&usage, 0, sizeof(usage));
 	getrusage(RUSAGE_SELF, &usage);
 	if (kernel) ww_set_filetime(kernel, (unsigned long long)usage.ru_stime.tv_sec * 10000000ULL + usage.ru_stime.tv_usec * 10ULL);
 	if (user) ww_set_filetime(user, (unsigned long long)usage.ru_utime.tv_sec * 10000000ULL + usage.ru_utime.tv_usec * 10ULL);
+#endif
 	return TRUE;
 }
 

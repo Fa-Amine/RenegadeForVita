@@ -27,7 +27,9 @@
 #include <unistd.h>
 #include <sys/stat.h>
 #include <signal.h>
+#ifndef __vita__
 #include <execinfo.h>
+#endif
 #include <pthread.h>
 
 extern "C" int ww_link_scripts(void);
@@ -38,10 +40,16 @@ extern "C" int ww_register_dialog_resources(void);
 ** with: addr2line -f -C -e renegade <address> */
 static void Crash_Handler(int sig)
 {
+#ifdef __vita__
+	/* No backtrace() on the Vita; its own crash dump (and vitacompanion)
+	** shows where it happened. */
+	fprintf(stderr, "\nRenegade: crashed with signal %d.\n", sig);
+#else
 	void *frames[48];
 	int count = backtrace(frames, 48);
 	fprintf(stderr, "\nRenegade: crashed with signal %d (%s). Call stack:\n", sig, strsignal(sig));
 	backtrace_symbols_fd(frames, count, 2);
+#endif
 	signal(sig, SIG_DFL);
 	raise(sig);
 }
@@ -65,6 +73,12 @@ static void *Quit_Timer(void *arg)
 	Stop_Main_Loop(0);
 	return 0;
 }
+
+#ifdef __vita__
+/* Memory for the game's own allocations (newlib's heap). The Vita gives an
+** application about 365 MB; vitaGL takes its GPU memory separately. */
+extern "C" { int _newlib_heap_size_user = 256 * 1024 * 1024; }
+#endif
 
 static bool Has_Game_Data(const char *folder)
 {
@@ -119,7 +133,12 @@ int main(int argc, char **argv)
 			strncat(command_line, argv[i], sizeof(command_line) - strlen(command_line) - 1);
 		}
 	}
+#ifdef __vita__
+	/* The player copies their own Renegade files here (see docs/VITA.md). */
+	if (data_folder == NULL || data_folder[0] == 0) data_folder = "ux0:data/renegade";
+#else
 	if (data_folder == NULL || data_folder[0] == 0) data_folder = ".";
+#endif
 
 	if (!Has_Game_Data(data_folder)) {
 		fprintf(stderr,

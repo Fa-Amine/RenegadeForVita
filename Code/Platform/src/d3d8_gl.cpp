@@ -20,9 +20,17 @@
 #include "d3d8_gl.h"
 #include "ww_window.h"
 
+#ifdef __vita__
+/* vitaGL: OpenGL 1.x on the Vita's GPU. A few desktop names it lacks. */
+#include <vitaGL.h>
+#ifndef GL_BGRA
+#define GL_BGRA GL_BGRA_EXT
+#endif
+#else
 #define GL_GLEXT_PROTOTYPES 1
 #include <GL/gl.h>
 #include <GL/glext.h>
+#endif
 #include <string.h>
 #include <math.h>
 #include <map>

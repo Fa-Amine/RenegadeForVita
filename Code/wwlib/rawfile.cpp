@@ -66,7 +66,9 @@
 #ifdef _UNIX
 #include <sys/types.h>
 #include <sys/stat.h>
+#ifndef __vita__
 #include <utime.h>
+#endif
 #endif
 
 
@@ -1064,10 +1066,15 @@ bool RawFileClass::Set_Date_Time(unsigned long datetime)
 {
 #ifdef _UNIX
 	// port: same format Get_Date_Time returns on Unix (seconds since 1970).
+#ifdef __vita__
+	(void)datetime;
+	return(false);	// the Vita's C library cannot set file times
+#else
 	struct utimbuf times;
 	times.actime = (time_t)datetime;
 	times.modtime = (time_t)datetime;
 	return(utime(Filename, &times) == 0);
+#endif
 #else
 	if (RawFileClass::Is_Open()) {
 		BY_HANDLE_FILE_INFORMATION info;
