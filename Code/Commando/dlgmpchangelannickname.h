@@ -32,7 +32,7 @@
 *
 ******************************************************************************/
 
-#include "Resource.h"
+#include "resource.h"
 #include <WWUI\PopupDialog.h>
 
 class DlgMpChangeLanNickname : public PopupDialogClass

@@ -35,9 +35,9 @@
 ******************************************************************************/
 
 #include "DlgMessageBox.h"
-#include "Resource.h"
+#include "resource.h"
 #include <WWTranslateDB\TranslateDB.h>
-#include "WWDebug.h"
+#include "wwdebug.h"
 
 //
 // Class statics

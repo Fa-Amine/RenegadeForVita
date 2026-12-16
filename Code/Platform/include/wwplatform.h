@@ -180,6 +180,10 @@ typedef union _LARGE_INTEGER {
 #define _finite      isfinite
 #define _hypot       hypot
 #define _alloca      alloca
+#define ZeroMemory(p, n)       memset((p), 0, (n))
+#define FillMemory(p, n, v)    memset((p), (v), (n))
+#define CopyMemory(d, s, n)    memcpy((d), (s), (n))
+#define MoveMemory(d, s, n)    memmove((d), (s), (n))
 #define __min(a,b)   (((a) < (b)) ? (a) : (b))
 #define __max(a,b)   (((a) > (b)) ? (a) : (b))
 
@@ -364,6 +368,21 @@ BOOL  CreateDirectory(const char *path, void *security);
 BOOL  RemoveDirectory(const char *path);
 DWORD GetCurrentDirectory(DWORD size, char *buffer);
 BOOL  SetCurrentDirectory(const char *path);
+
+/* CreateFile for whole-file text and data access. The HANDLE is a FILE*,
+** which is what RawFileClass::Attach expects on these platforms. */
+#define GENERIC_READ      0x80000000UL
+#define GENERIC_WRITE     0x40000000UL
+#define FILE_SHARE_READ   0x00000001
+#define FILE_SHARE_WRITE  0x00000002
+#define CREATE_NEW        1
+#define CREATE_ALWAYS     2
+#define OPEN_EXISTING     3
+#define OPEN_ALWAYS       4
+#define TRUNCATE_EXISTING 5
+HANDLE CreateFile(const char *path, DWORD access, DWORD share, void *security, DWORD creation, DWORD flags, HANDLE template_file);
+BOOL   CloseHandle(HANDLE handle);
+#define CreateFileA CreateFile
 
 /* FindFirstFile / FindNextFile over a directory with a '*' / '?' pattern. */
 typedef struct _FILETIME { DWORD dwLowDateTime; DWORD dwHighDateTime; } FILETIME;

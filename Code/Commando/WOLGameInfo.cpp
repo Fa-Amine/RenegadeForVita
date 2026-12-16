@@ -33,8 +33,8 @@
 ******************************************************************************/
 
 #include "WOLGameInfo.h"
-#include "GameData.h"
-#include "CNetwork.h"
+#include "gamedata.h"
+#include "cnetwork.h"
 #include <WWOnline\WOLUser.h>
 #include <WWOnline\WOLChannel.h>
 #include <WWOnline\PingProfile.h>

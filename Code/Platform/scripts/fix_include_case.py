@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Rewrite #include "x.h" lines so the file name matches the case on disk.
+"""Rewrite #include "x.h" lines so the path uses forward slashes and matches
+the case on disk.
 
 Windows ignores case in file names; Linux and the Vita don't. For each quoted
 include in the given source directories, look for a header with the same name
@@ -37,9 +38,37 @@ def main():
                 data = open(path, 'rb').read()
 
                 def repl(m):
-                    inc = m.group(2).decode('latin-1').replace('\\', '/')
+                    raw = m.group(2).decode('latin-1')
+                    inc = raw.replace('\\', '/')
                     head, base = os.path.split(inc)
                     if head:
+                        # A path such as "commando\\nat.h": use forward
+                        # slashes and fix the case of each part, looking from
+                        # the including file's folder, then from Code/.
+                        for start in (root, code):
+                            cur, parts, ok = start, [], True
+                            for part in inc.split('/'):
+                                if part in ('.', '..'):
+                                    cur = os.path.normpath(os.path.join(cur, part))
+                                    parts.append(part)
+                                    continue
+                                if not os.path.isdir(cur):
+                                    ok = False
+                                    break
+                                match = [f for f in os.listdir(cur) if f.lower() == part.lower()]
+                                if not match:
+                                    ok = False
+                                    break
+                                real = part if part in match else match[0]
+                                parts.append(real)
+                                cur = os.path.join(cur, real)
+                            if ok:
+                                fixed = '/'.join(parts)
+                                if fixed != raw:
+                                    return m.group(1) + fixed.encode('latin-1') + m.group(3)
+                                return m.group(0)
+                        if inc != raw:
+                            return m.group(1) + inc.encode('latin-1') + m.group(3)
                         return m.group(0)
                     if os.path.exists(os.path.join(root, base)):
                         return m.group(0)

@@ -37,7 +37,7 @@
 #ifndef __DLGMPTEAMSELECT_H__
 #define __DLGMPTEAMSELECT_H__
 
-#include "PlayerManager.h"
+#include "playermanager.h"
 #include <WWUI\MenuDialog.h>
 #include <WWLib\Notify.h>
 #include <WWLib\Signaler.h>

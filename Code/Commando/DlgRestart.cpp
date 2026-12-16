@@ -35,9 +35,9 @@
 ******************************************************************************/
 
 #include "DlgRestart.h"
-#include "Resource.h"
-#include "MainLoop.h"
-#include "String_IDs.h"
+#include "resource.h"
+#include "mainloop.h"
+#include "string_ids.h"
 #include <WWTranslateDB\TranslateDB.h>
 #include <WWDebug\WWDebug.h>
 

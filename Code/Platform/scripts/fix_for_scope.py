@@ -20,6 +20,7 @@ import re
 import sys
 
 ERR = re.compile(r"^([^:\s]+):(\d+):\d+: error: '(\w+)' was not declared in this scope", re.M)
+OVERLOAD = re.compile(r"^([^:\s]+):(\d+):\d+: error: overloaded function with no contextual type information", re.M)
 LOOKBACK = 400
 
 
@@ -28,6 +29,13 @@ def main():
     wanted = collections.defaultdict(set)
     for path, line, name in ERR.findall(log):
         wanted[path].add((int(line), name))
+    # A loop variable called "index" or "rindex" resolves to the C library
+    # function of that name instead of failing, which shows up as this error.
+    for path, line in OVERLOAD.findall(log):
+        text = open(path, encoding='latin-1').read().split('\n')[int(line) - 1]
+        for name in ('index', 'rindex'):
+            if re.search(r'\b' + name + r'\b', text):
+                wanted[path].add((int(line), name))
 
     total = 0
     for path, errs in wanted.items():

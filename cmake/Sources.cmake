@@ -122,3 +122,41 @@ set(WWSAVELOAD_SOURCES
     Code/wwsaveload/twiddler.cpp
     Code/wwsaveload/wwsaveload.cpp
 )
+
+set(WWBITPACK_SOURCES
+    Code/wwbitpack/BitPacker.cpp
+    Code/wwbitpack/bitstream.cpp
+    Code/wwbitpack/encoderlist.cpp
+    Code/wwbitpack/encodertypeentry.cpp
+)
+
+set(WWTRANSLATEDB_SOURCES
+    Code/wwtranslatedb/stringtwiddler.cpp
+    Code/wwtranslatedb/tdbcategory.cpp
+    Code/wwtranslatedb/translatedb.cpp
+    Code/wwtranslatedb/translateobj.cpp
+)
+
+# Left out: stackdump.cpp (Windows debug-help only; see Code/Platform/src/stubs.cpp)
+set(WWUTIL_SOURCES
+    Code/wwutil/mathutil.cpp
+    Code/wwutil/miscutil.cpp
+)
+
+set(WWNET_SOURCES
+    Code/wwnet/BWBalance.cpp
+    Code/wwnet/connect.cpp
+    Code/wwnet/msgstat.cpp
+    Code/wwnet/msgstatlist.cpp
+    Code/wwnet/msgstatlistgroup.cpp
+    Code/wwnet/netstats.cpp
+    Code/wwnet/netutil.cpp
+    Code/wwnet/networkobject.cpp
+    Code/wwnet/networkobjectfactory.cpp
+    Code/wwnet/networkobjectfactorymgr.cpp
+    Code/wwnet/networkobjectmgr.cpp
+    Code/wwnet/packetmgr.cpp
+    Code/wwnet/rhost.cpp
+    Code/wwnet/singlepl.cpp
+    Code/wwnet/wwpacket.cpp
+)

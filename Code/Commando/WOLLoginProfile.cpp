@@ -37,12 +37,12 @@
 
 #include "WOLLoginProfile.h"
 #include "_globals.h"
-#include "Resource.h"
+#include "resource.h"
 #include <WWOnline\WOLLoginInfo.h>
 #include <WWUI\DialogBase.h>
 #include <WWUI\ListCtrl.h>
 #include <WWLib\Registry.h>
-#include "String_IDs.h"
+#include "string_ids.h"
 #include <WWTranslateDB\TranslateDB.h>
 #include <stdio.h>
 

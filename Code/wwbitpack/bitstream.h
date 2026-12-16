@@ -40,7 +40,7 @@
 #define BITSTREAM_H
 
 
-#include "bitpacker.h"
+#include "BitPacker.h"
 #include "wwdebug.h"
 #include "encoderlist.h"
 #include "mathutil.h"
@@ -124,6 +124,11 @@ class BitStreamClass : public cBitPacker
 		void		Add(char val,int type = NO_ENCODER)							{ Internal_Add(val,type); }
 		void		Add(int val,int type = NO_ENCODER)							{ Internal_Add(val,type); }
 		void		Add(float val,int type = NO_ENCODER)						{ Internal_Add(val,type); }
+#if !defined(_MSC_VER)
+		// wchar_t is its own type here (16-bit via -fshort-wchar); send it as
+		// USHORT so packets match the Windows build, where WCHAR is USHORT.
+		void		Add(WCHAR val,int type = NO_ENCODER)						{ Internal_Add((USHORT)val,type); }
+#endif
 
 		BYTE		Get(BYTE & set_val,int type = NO_ENCODER)					{ return Internal_Get(set_val,type); }
 		USHORT	Get(USHORT & set_val,int type = NO_ENCODER)				{ return Internal_Get(set_val,type); }
@@ -132,6 +137,9 @@ class BitStreamClass : public cBitPacker
 		char		Get(char & set_val,int type = NO_ENCODER)					{ return Internal_Get(set_val,type); }
 		int		Get(int & set_val,int type = NO_ENCODER)					{ return Internal_Get(set_val,type); }
 		float		Get(float & set_val,int type = NO_ENCODER)				{ return Internal_Get(set_val,type); }
+#if !defined(_MSC_VER)
+		WCHAR		Get(WCHAR & set_val,int type = NO_ENCODER)				{ USHORT v=0; Internal_Get(v,type); set_val=(WCHAR)v; return set_val; }
+#endif
 
 	private:
 		

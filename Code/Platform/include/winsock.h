@@ -1,2 +1,2 @@
-/* Shim <winsock.h> for non-Windows builds. */
-#include "wwplatform.h"
+/* Shim <winsock.h>: BSD sockets with Winsock names. */
+#include "wwsocket.h"

@@ -331,3 +331,47 @@ BOOL FindClose(HANDLE handle)
 }
 
 }
+
+extern "C" {
+
+HANDLE CreateFile(const char *path, DWORD access, DWORD share, void *security, DWORD creation, DWORD flags, HANDLE template_file)
+{
+	(void)share; (void)security; (void)flags; (void)template_file;
+	char p[1024];
+	bool exists = ww_resolve_path(path, p, sizeof(p)) != NULL;
+	if (!exists && !p[0]) ww_normalize_slashes(path, p, sizeof(p));
+
+	bool want_write = (access & GENERIC_WRITE) != 0;
+	bool want_read = (access & GENERIC_READ) != 0;
+	const char *mode = NULL;
+	switch (creation) {
+	case CREATE_NEW:
+		if (exists) return INVALID_HANDLE_VALUE;
+		mode = want_read ? "w+b" : "wb";
+		break;
+	case CREATE_ALWAYS:
+	case TRUNCATE_EXISTING:
+		if (creation == TRUNCATE_EXISTING && !exists) return INVALID_HANDLE_VALUE;
+		mode = want_read ? "w+b" : "wb";
+		break;
+	case OPEN_ALWAYS:
+		if (!exists) { FILE *f = fopen(p, "wb"); if (f) fclose(f); }
+		mode = want_write ? (want_read ? "r+b" : "r+b") : "rb";
+		break;
+	case OPEN_EXISTING:
+	default:
+		if (!exists) return INVALID_HANDLE_VALUE;
+		mode = want_write ? "r+b" : "rb";
+		break;
+	}
+	FILE *f = fopen(p, mode);
+	return f ? (HANDLE)f : INVALID_HANDLE_VALUE;
+}
+
+BOOL CloseHandle(HANDLE handle)
+{
+	if (!handle || handle == INVALID_HANDLE_VALUE) return FALSE;
+	return fclose((FILE *)handle) == 0;
+}
+
+}

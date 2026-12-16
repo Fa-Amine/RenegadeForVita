@@ -34,11 +34,11 @@
  * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-#include "WOLGMode.h"
-#include "GameData.h"
-#include "GameChanList.h"
-#include "GameChannel.h"
-#include "GameInitMgr.h"
+#include "wolgmode.h"
+#include "gamedata.h"
+#include "gamechanlist.h"
+#include "gamechannel.h"
+#include "gameinitmgr.h"
 #include "WOLChatMgr.h"
 #include "WOLBuddyMgr.h"
 #include "WOLQuickMatch.h"
@@ -47,13 +47,13 @@
 #include "DlgMessageBox.h"
 #include "_globals.h"
 #include "colors.h"
-#include "cNetwork.h"
+#include "cnetwork.h"
 #include "GameResSend.h"
-#include "PlayerManager.h"
-#include "MessageWindow.h"
+#include "playermanager.h"
+#include "messagewindow.h"
 #include "natter.h"
-#include "WWProfile.h"
-#include "BandwidthCheck.h"
+#include "wwprofile.h"
+#include "bandwidthcheck.h"
 #include "WOLLoginProfile.h"
 #include "DlgDownload.h"
 #include "AutoStart.h"
@@ -77,7 +77,7 @@
 #include <WWOnline\PingProfile.h>
 #include <WWAudio\WWAudio.h>
 #include <WWLib\RealCRC.h>
-#include "String_IDs.h"
+#include "string_ids.h"
 #include <WWTranslateDB\TranslateDB.h>
 #include <WWDebug\WWDebug.h>
 #include <WWDebug\WWProfile.h>

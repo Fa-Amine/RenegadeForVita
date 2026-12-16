@@ -34,6 +34,7 @@ add_compile_options(
 )
 add_compile_definitions(
     _UNIX
+    WW_NO_ONLINE_SERVICES   # Westwood Online and GameSpy are gone; LAN and direct IP only
     STDC_HEADERS
     REGEX_MALLOC
     $<$<CONFIG:Debug>:_DEBUG>
@@ -77,6 +78,24 @@ add_library(wwsaveload STATIC ${WWSAVELOAD_SOURCES})
 target_include_directories(wwsaveload PUBLIC ${CODE}/wwsaveload ${CODE}/WWMath)
 target_link_libraries(wwsaveload PUBLIC wwlib)
 target_link_libraries(wwmath PUBLIC wwsaveload)
+
+add_library(wwbitpack STATIC ${WWBITPACK_SOURCES})
+target_include_directories(wwbitpack PUBLIC ${CODE}/wwbitpack)
+target_link_libraries(wwbitpack PUBLIC wwlib)
+
+add_library(wwutil STATIC ${WWUTIL_SOURCES} Code/Platform/src/stubs.cpp)
+target_include_directories(wwutil PUBLIC ${CODE}/wwutil)
+target_link_libraries(wwutil PUBLIC wwmath wwlib)
+# wwbitpack's encoders use wwutil helpers.
+target_link_libraries(wwbitpack PUBLIC wwutil)
+
+add_library(wwtranslatedb STATIC ${WWTRANSLATEDB_SOURCES})
+target_include_directories(wwtranslatedb PUBLIC ${CODE}/wwtranslatedb)
+target_link_libraries(wwtranslatedb PUBLIC wwsaveload wwlib)
+
+add_library(wwnet STATIC ${WWNET_SOURCES})
+target_include_directories(wwnet PUBLIC ${CODE}/wwnet ${CODE})
+target_link_libraries(wwnet PUBLIC wwbitpack wwutil wwmath wwlib)
 
 # Smoke test for the platform layer and core libraries.
 enable_testing()

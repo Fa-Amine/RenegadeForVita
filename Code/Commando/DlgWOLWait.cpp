@@ -35,8 +35,8 @@
 
 #include "DlgWOLWait.h"
 #include "DlgMessageBox.h"
-#include "Resource.h"
-#include "String_ids.h"
+#include "resource.h"
+#include "string_ids.h"
 #include <WWOnline\WOLSession.h>
 #include <WWUI\MouseMgr.h>
 #include <WWTranslateDB\TranslateDB.h>
