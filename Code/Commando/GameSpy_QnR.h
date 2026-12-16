@@ -23,7 +23,13 @@
 /********
 INCLUDES
 ********/
+#ifdef WW_NO_ONLINE_SERVICES
+/* Port: the GameSpy SDK is not part of the release and its servers are gone.
+** CGameSpyQnR keeps its interface; GameSpy_QnR_null.cpp makes it do nothing. */
+typedef void *qr_t;
+#else
 #include <GameSpy\gqueryreporting.h>
+#endif
 #include <wwlib/widestring.h>
 #include "trim.h"
 

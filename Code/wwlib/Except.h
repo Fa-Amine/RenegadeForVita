@@ -83,6 +83,23 @@ typedef struct tThreadInfoType {
 
 
 
+#else	//_MSC_VER
+
+/*
+** Port: no structured exception handling outside MSVC. Crash reports come from
+** the platform layer instead, so these are no-ops with the same interface.
+*/
+struct _EXCEPTION_POINTERS;
+typedef struct _EXCEPTION_POINTERS EXCEPTION_POINTERS;
+inline int Exception_Handler(int, EXCEPTION_POINTERS *) { return 0; }
+inline void Register_Thread_ID(unsigned long, char *, bool = false) {}
+inline void Unregister_Thread_ID(unsigned long, char *) {}
+inline void Register_Application_Exception_Callback(void (*)(void)) {}
+inline void Register_Application_Version_Callback(char *(*)(void)) {}
+inline void Set_Exit_On_Exception(bool) {}
+inline bool Is_Trying_To_Exit(void) { return false; }
+inline void Load_Image_Helper(void) {}
+
 #endif	//_MSC_VER
 
 #endif	//EXCEPT_H

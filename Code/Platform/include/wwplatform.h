@@ -74,6 +74,8 @@ typedef long                LONG;
 typedef unsigned long       ULONG;
 typedef unsigned int        UINT;
 typedef int                 INT;
+typedef unsigned long       SIZE_T;
+typedef union _ULARGE_INTEGER { struct { DWORD LowPart; DWORD HighPart; }; unsigned long long QuadPart; } ULARGE_INTEGER, *PULARGE_INTEGER;
 typedef short               SHORT;
 typedef unsigned short      USHORT;
 typedef char                CHAR;
@@ -91,8 +93,11 @@ typedef char                TCHAR;
 typedef char *              LPTSTR;
 typedef const char *        LPCTSTR;
 typedef DWORD *             LPDWORD;
+typedef LONG *              LPLONG;
 typedef BYTE *              LPBYTE;
 typedef long long           __int64;
+typedef long long           _int64;
+typedef DWORD               LCID;
 typedef long long           LONGLONG;
 typedef unsigned long long  ULONGLONG;
 typedef int64_t             INT64;
@@ -265,6 +270,15 @@ long     ww_wtol(const wchar_t *s);
 #endif
 static inline long _wtol(const wchar_t *s) { return ww_wtol(s); }
 static inline int  _wtoi(const wchar_t *s) { return (int)ww_wtol(s); }
+static inline wchar_t *_itow(int value, wchar_t *str, int radix)
+{
+	char tmp[40];
+	itoa(value, tmp, radix);
+	int i = 0;
+	for (; tmp[i]; ++i) str[i] = (wchar_t)tmp[i];
+	str[i] = 0;
+	return str;
+}
 wchar_t *ww_wcsupr(wchar_t *s);
 static inline wchar_t *_wcsupr(wchar_t *s) { return ww_wcsupr(s); }
 #ifdef __cplusplus

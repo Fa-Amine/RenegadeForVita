@@ -18,7 +18,9 @@
 #include <string.h>
 #include <vector>
 
+#ifndef STDMETHODCALLTYPE
 #define STDMETHODCALLTYPE
+#endif
 #include "d3d8_base.inc"
 
 /* ------------------------------------------------------------------------ */

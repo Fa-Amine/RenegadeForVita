@@ -32,7 +32,9 @@
 #include "cnetwork.h"
 #include "DlgMPConnect.h"
 #include "GameSpy_QnR.h"
+#ifndef WW_NO_ONLINE_SERVICES
 #include <Gamespy\ghttp.h>
+#endif
 #include "useroptions.h"
 #include "renegadedialogmgr.h"
 #include "dialogtests.h"
@@ -85,7 +87,9 @@ cGameSpyAdmin::Think
 		}
 	}
 
+#ifndef WW_NO_ONLINE_SERVICES
 	ghttpThink();
+#endif
 
 
 #ifndef MULTIPLAYERDEMO

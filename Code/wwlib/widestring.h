@@ -71,6 +71,23 @@ public:
 	WideStringClass (const WCHAR *string,				bool hint_temporary = false);
 	WideStringClass (WCHAR ch,								bool hint_temporary = false);
 	WideStringClass (const char *string,				bool hint_temporary = false);
+#if defined(__GNUC__) && !defined(_MSC_VER)
+	// Port: MSVC6 treated wchar_t and unsigned short as the same type, and the
+	// game passes unsigned short strings around. GCC keeps them distinct, so
+	// forward those to the WCHAR versions.
+	WideStringClass (const unsigned short *string,	bool hint_temporary = false)
+		:	m_Buffer (m_EmptyString)
+	{
+		const WCHAR *wide = reinterpret_cast<const WCHAR *>(string);
+		int len = wide ? wcslen(wide) : 0;
+		if (hint_temporary || len > 0) {
+			Get_String (len + 1, hint_temporary);
+		}
+		(*this) = wide;
+	}
+	const WideStringClass &operator= (const unsigned short *string) { return operator= (reinterpret_cast<const WCHAR *>(string)); }
+	const WideStringClass &operator+= (const unsigned short *string) { return operator+= (reinterpret_cast<const WCHAR *>(string)); }
+#endif
 	~WideStringClass (void);
 
 	////////////////////////////////////////////////////////////

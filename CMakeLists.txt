@@ -138,6 +138,27 @@ add_library(scripts STATIC ${SCRIPTS_SOURCES})
 target_include_directories(scripts BEFORE PRIVATE ${CODE}/Scripts)
 target_link_libraries(scripts PUBLIC wwmath wwlib platform)
 
+# Westwood Online client. Kept so the menus that mention it still build; its
+# COM objects can never be created here, so it stays switched off.
+add_library(wwonline STATIC ${WWONLINE_SOURCES})
+target_include_directories(wwonline PUBLIC ${CODE}/WWOnline ${CODE}/wolapi ${CODE} PRIVATE ${CODE}/Commando ${CODE}/Combat)
+target_link_libraries(wwonline PUBLIC combat wwui wwlib platform)
+
+# Cutscene subtitles; the movie player itself is a stand-in (no Bink SDK).
+add_library(binkmovie STATIC ${BINKMOVIE_SOURCES})
+target_include_directories(binkmovie PUBLIC ${CODE}/BinkMovie PRIVATE ${CODE})
+target_link_libraries(binkmovie PUBLIC ww3d2 wwlib)
+
+# Remote control for dedicated servers.
+add_library(scontrol STATIC ${SCONTROL_SOURCES})
+target_include_directories(scontrol PUBLIC ${CODE}/SControl)
+target_link_libraries(scontrol PUBLIC wwnet wwlib)
+
+# The game itself: startup, menus, network game modes, console.
+add_library(commando STATIC ${COMMANDO_SOURCES})
+target_include_directories(commando PUBLIC ${CODE}/Commando ${CODE})
+target_link_libraries(commando PUBLIC combat scripts wwonline binkmovie scontrol wwphys wwui wwaudio ww3d2 wwnet wwtranslatedb wwbitpack wwutil wwsaveload wwmath wwlib wwdebug platform)
+
 # Smoke test for the platform layer and core libraries.
 enable_testing()
 add_executable(core_smoke_test tests/core_smoke_test.cpp)

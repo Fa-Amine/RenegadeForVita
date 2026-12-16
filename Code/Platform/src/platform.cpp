@@ -528,3 +528,218 @@ void GetLocalTime(SYSTEMTIME *out)
 	localtime_r(&secs, &t);
 	ww_fill_systemtime(&t, ts.tv_nsec / 1000000, out);
 }
+
+/* ---- Kernel odds and ends used by Commando ------------------------------ */
+
+#include <unistd.h>
+#include <pwd.h>
+#include <sys/statvfs.h>
+#include <sys/sysinfo.h>
+
+static unsigned long long ww_filetime_value(const FILETIME *ft)
+{
+	return ((unsigned long long)ft->dwHighDateTime << 32) | ft->dwLowDateTime;
+}
+
+LONG CompareFileTime(const FILETIME *a, const FILETIME *b)
+{
+	unsigned long long va = ww_filetime_value(a), vb = ww_filetime_value(b);
+	return va < vb ? -1 : (va > vb ? 1 : 0);
+}
+
+BOOL FileTimeToLocalFileTime(const FILETIME *in, FILETIME *out)
+{
+	/* Shift by the current offset from UTC. */
+	time_t now = time(NULL);
+	struct tm local;
+	localtime_r(&now, &local);
+	long long offset = (long long)local.tm_gmtoff * 10000000LL;
+	unsigned long long v = ww_filetime_value(in) + offset;
+	out->dwLowDateTime = (DWORD)(v & 0xFFFFFFFFu);
+	out->dwHighDateTime = (DWORD)(v >> 32);
+	return TRUE;
+}
+
+BOOL FileTimeToSystemTime(const FILETIME *in, SYSTEMTIME *out)
+{
+	unsigned long long v = ww_filetime_value(in);
+	const unsigned long long epoch_diff = 116444736000000000ULL; /* 1601 -> 1970 */
+	if (v < epoch_diff) return FALSE;
+	unsigned long long since_1970 = v - epoch_diff;
+	time_t secs = (time_t)(since_1970 / 10000000ULL);
+	struct tm t;
+	gmtime_r(&secs, &t);
+	ww_fill_systemtime(&t, (long)((since_1970 / 10000ULL) % 1000ULL), out);
+	return TRUE;
+}
+
+void GlobalMemoryStatus(MEMORYSTATUS *status)
+{
+	memset(status, 0, sizeof(*status));
+	status->dwLength = sizeof(*status);
+	struct sysinfo info;
+	if (sysinfo(&info) == 0) {
+		unsigned long long unit = info.mem_unit ? info.mem_unit : 1;
+		unsigned long long total = info.totalram * unit, avail = info.freeram * unit;
+		/* Keep values inside 32 bits, like a 32-bit Windows process sees. */
+		const unsigned long long cap = 0x7FFFFFFFULL;
+		status->dwTotalPhys = (SIZE_T)(total > cap ? cap : total);
+		status->dwAvailPhys = (SIZE_T)(avail > cap ? cap : avail);
+	}
+	status->dwTotalPageFile = status->dwTotalPhys;
+	status->dwAvailPageFile = status->dwAvailPhys;
+	status->dwTotalVirtual = 0x7FFE0000u;
+	status->dwAvailVirtual = 0x7FFE0000u;
+}
+
+static BOOL ww_copy_name(const char *name, char *buffer, DWORD *size)
+{
+	size_t len = strlen(name);
+	if (buffer == NULL || size == NULL || *size <= len) {
+		if (size) *size = (DWORD)(len + 1);
+		return FALSE;
+	}
+	memcpy(buffer, name, len + 1);
+	*size = (DWORD)len;
+	return TRUE;
+}
+
+BOOL GetComputerName(char *buffer, DWORD *size)
+{
+	char host[256];
+	if (gethostname(host, sizeof(host)) != 0) strcpy(host, "renegade");
+	host[sizeof(host) - 1] = 0;
+	return ww_copy_name(host, buffer, size);
+}
+
+BOOL GetUserName(char *buffer, DWORD *size)
+{
+	const char *name = getenv("USER");
+	if (name == NULL || name[0] == 0) {
+		struct passwd *pw = getpwuid(getuid());
+		name = (pw && pw->pw_name) ? pw->pw_name : "player";
+	}
+	return ww_copy_name(name, buffer, size);
+}
+
+DWORD GetModuleFileName(HMODULE, char *buffer, DWORD size)
+{
+	if (buffer == NULL || size == 0) return 0;
+	ssize_t n = readlink("/proc/self/exe", buffer, size - 1);
+	if (n < 0) {
+		strncpy(buffer, "renegade", size - 1);
+		n = (ssize_t)strlen(buffer);
+	}
+	buffer[n] = 0;
+	return (DWORD)n;
+}
+
+BOOL GetDiskFreeSpaceEx(const char *path, ULARGE_INTEGER *caller_free, ULARGE_INTEGER *total, ULARGE_INTEGER *total_free)
+{
+	struct statvfs fs;
+	if (statvfs((path && path[0]) ? path : ".", &fs) != 0) return FALSE;
+	unsigned long long block = fs.f_frsize ? fs.f_frsize : fs.f_bsize;
+	if (caller_free) caller_free->QuadPart = fs.f_bavail * block;
+	if (total) total->QuadPart = fs.f_blocks * block;
+	if (total_free) total_free->QuadPart = fs.f_bfree * block;
+	return TRUE;
+}
+
+DWORD GetCurrentProcessId(void) { return (DWORD)getpid(); }
+
+BOOL GetDiskFreeSpace(const char *root, DWORD *sectors_per_cluster, DWORD *bytes_per_sector, DWORD *free_clusters, DWORD *total_clusters)
+{
+	ULARGE_INTEGER avail, total, total_free;
+	if (!GetDiskFreeSpaceEx(root, &avail, &total, &total_free)) return FALSE;
+	/* Report 64 KB clusters, capped so the counts fit in 32 bits. */
+	const unsigned long long cluster = 65536ULL;
+	unsigned long long free_c = avail.QuadPart / cluster, total_c = total.QuadPart / cluster;
+	if (free_c > 0xFFFFFFFFULL) free_c = 0xFFFFFFFFULL;
+	if (total_c > 0xFFFFFFFFULL) total_c = 0xFFFFFFFFULL;
+	if (sectors_per_cluster) *sectors_per_cluster = 128;
+	if (bytes_per_sector) *bytes_per_sector = 512;
+	if (free_clusters) *free_clusters = (DWORD)free_c;
+	if (total_clusters) *total_clusters = (DWORD)total_c;
+	return TRUE;
+}
+
+BOOL SystemTimeToFileTime(const SYSTEMTIME *in, FILETIME *out)
+{
+	struct tm t;
+	memset(&t, 0, sizeof(t));
+	t.tm_year = in->wYear - 1900;
+	t.tm_mon = in->wMonth - 1;
+	t.tm_mday = in->wDay;
+	t.tm_hour = in->wHour;
+	t.tm_min = in->wMinute;
+	t.tm_sec = in->wSecond;
+	time_t secs = timegm(&t);
+	unsigned long long v = (unsigned long long)secs * 10000000ULL + 116444736000000000ULL
+		+ (unsigned long long)in->wMilliseconds * 10000ULL;
+	out->dwLowDateTime = (DWORD)(v & 0xFFFFFFFFu);
+	out->dwHighDateTime = (DWORD)(v >> 32);
+	return TRUE;
+}
+
+static int ww_copy_formatted(const char *text, char *out, int size)
+{
+	int len = (int)strlen(text);
+	if (out == NULL || size == 0) return len + 1;
+	if (size <= len) return 0;
+	memcpy(out, text, len + 1);
+	return len + 1;
+}
+
+int GetTimeFormat(LCID, DWORD flags, const SYSTEMTIME *time, const char *, char *out, int size)
+{
+	SYSTEMTIME now;
+	if (time == NULL) { GetLocalTime(&now); time = &now; }
+	char text[32];
+	if (flags & TIME_NOMINUTESORSECONDS) sprintf(text, "%02d", time->wHour);
+	else if (flags & TIME_NOSECONDS) sprintf(text, "%02d:%02d", time->wHour, time->wMinute);
+	else sprintf(text, "%02d:%02d:%02d", time->wHour, time->wMinute, time->wSecond);
+	return ww_copy_formatted(text, out, size);
+}
+
+int GetDateFormat(LCID, DWORD, const SYSTEMTIME *time, const char *, char *out, int size)
+{
+	SYSTEMTIME now;
+	if (time == NULL) { GetLocalTime(&now); time = &now; }
+	char text[32];
+	sprintf(text, "%04d-%02d-%02d", time->wYear, time->wMonth, time->wDay);
+	return ww_copy_formatted(text, out, size);
+}
+
+#include <sys/resource.h>
+
+static void ww_set_filetime(FILETIME *ft, unsigned long long v)
+{
+	ft->dwLowDateTime = (DWORD)(v & 0xFFFFFFFFu);
+	ft->dwHighDateTime = (DWORD)(v >> 32);
+}
+
+static time_t ww_process_start_time = time(NULL);
+
+BOOL GetProcessTimes(HANDLE, FILETIME *creation, FILETIME *exit_time, FILETIME *kernel, FILETIME *user)
+{
+	const unsigned long long epoch_diff = 116444736000000000ULL;
+	if (creation) ww_set_filetime(creation, (unsigned long long)ww_process_start_time * 10000000ULL + epoch_diff);
+	if (exit_time) ww_set_filetime(exit_time, 0);
+	struct rusage usage;
+	memset(&usage, 0, sizeof(usage));
+	getrusage(RUSAGE_SELF, &usage);
+	if (kernel) ww_set_filetime(kernel, (unsigned long long)usage.ru_stime.tv_sec * 10000000ULL + usage.ru_stime.tv_usec * 10ULL);
+	if (user) ww_set_filetime(user, (unsigned long long)usage.ru_utime.tv_sec * 10000000ULL + usage.ru_utime.tv_usec * 10ULL);
+	return TRUE;
+}
+
+void ExitProcess(UINT code)
+{
+	exit((int)code);
+}
+
+#include <pthread.h>
+void ExitThread(DWORD code)
+{
+	pthread_exit((void *)(uintptr_t)code);
+}

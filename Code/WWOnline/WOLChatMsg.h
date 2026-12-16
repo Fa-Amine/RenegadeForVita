@@ -48,6 +48,7 @@
 #pragma warning (pop)
 #endif
 
+#include <windows.h> /* port: COM types at global scope before WOLAPI.h */
 namespace WOL
 {
 struct User;

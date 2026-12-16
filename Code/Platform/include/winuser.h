@@ -265,4 +265,191 @@ HMODULE LoadLibrary(const char *file_name);
 FARPROC GetProcAddress(HMODULE module, const char *name);
 BOOL    FreeLibrary(HMODULE module);
 
+
+/* ------------------------------------------------------------------------
+** Kernel and shell calls used by the main program. Settings live in
+** registry.ini through RegistryClass, so the raw registry API below always
+** reports "not found" and callers fall back to their defaults. Programs,
+** web pages, CD drives and Windows folders don't exist here either.
+** ------------------------------------------------------------------------ */
+#define ERROR_SUCCESS          0L
+#define ERROR_FILE_NOT_FOUND   2L
+#define ERROR_ACCESS_DENIED    5L
+#define ERROR_NO_MORE_ITEMS    259L
+#define ERROR_ALREADY_EXISTS   183L
+#define HKEY_CLASSES_ROOT      ((HKEY)(uintptr_t)0x80000000)
+#define HKEY_CURRENT_USER      ((HKEY)(uintptr_t)0x80000001)
+#define HKEY_LOCAL_MACHINE     ((HKEY)(uintptr_t)0x80000002)
+#define KEY_READ               0x20019
+#define KEY_WRITE              0x20006
+#define KEY_ALL_ACCESS         0xF003F
+#define REG_OPTION_NON_VOLATILE 0
+#define REG_NONE   0
+#define REG_SZ     1
+#define REG_BINARY 3
+#define REG_DWORD  4
+typedef DWORD REGSAM;
+static inline LONG RegOpenKeyEx(HKEY, const char *, DWORD, REGSAM, HKEY *out) { if (out) *out = NULL; return ERROR_FILE_NOT_FOUND; }
+static inline LONG RegCreateKeyEx(HKEY, const char *, DWORD, char *, DWORD, REGSAM, void *, HKEY *out, DWORD *disp) { if (out) *out = NULL; if (disp) *disp = 0; return ERROR_ACCESS_DENIED; }
+static inline LONG RegQueryValueEx(HKEY, const char *, DWORD *, DWORD *, BYTE *, DWORD *) { return ERROR_FILE_NOT_FOUND; }
+static inline LONG RegSetValueEx(HKEY, const char *, DWORD, DWORD, const BYTE *, DWORD) { return ERROR_ACCESS_DENIED; }
+static inline LONG RegEnumValue(HKEY, DWORD, char *, DWORD *, DWORD *, DWORD *, BYTE *, DWORD *) { return ERROR_NO_MORE_ITEMS; }
+static inline LONG RegDeleteValue(HKEY, const char *) { return ERROR_FILE_NOT_FOUND; }
+static inline LONG RegCloseKey(HKEY) { return ERROR_SUCCESS; }
+
+typedef FILETIME *LPFILETIME;
+LONG CompareFileTime(const FILETIME *a, const FILETIME *b);
+BOOL FileTimeToLocalFileTime(const FILETIME *in, FILETIME *out);
+BOOL FileTimeToSystemTime(const FILETIME *in, SYSTEMTIME *out);
+
+typedef struct _MEMORYSTATUS {
+	DWORD dwLength, dwMemoryLoad;
+	SIZE_T dwTotalPhys, dwAvailPhys, dwTotalPageFile, dwAvailPageFile, dwTotalVirtual, dwAvailVirtual;
+} MEMORYSTATUS, *LPMEMORYSTATUS;
+void GlobalMemoryStatus(MEMORYSTATUS *status);
+
+#define MAX_COMPUTERNAME_LENGTH 15
+#define UNLEN 256
+BOOL GetComputerName(char *buffer, DWORD *size);
+BOOL GetUserName(char *buffer, DWORD *size);
+DWORD GetModuleFileName(HMODULE module, char *buffer, DWORD size);
+
+#define DRIVE_UNKNOWN 0
+#define DRIVE_CDROM   5
+static inline DWORD GetLogicalDriveStrings(DWORD size, char *buffer) { if (buffer && size) buffer[0] = 0; return 0; }
+static inline UINT GetDriveType(const char *) { return DRIVE_UNKNOWN; }
+static inline BOOL GetVolumeInformation(const char *, char *name, DWORD name_size, DWORD *serial, DWORD *max_len, DWORD *flags, char *fs, DWORD fs_size)
+{
+	if (name && name_size) name[0] = 0;
+	if (fs && fs_size) fs[0] = 0;
+	if (serial) *serial = 0;
+	if (max_len) *max_len = 255;
+	if (flags) *flags = 0;
+	return FALSE;
+}
+BOOL GetDiskFreeSpaceEx(const char *path, ULARGE_INTEGER *caller_free, ULARGE_INTEGER *total, ULARGE_INTEGER *total_free);
+#define GetDiskFreeSpaceExA GetDiskFreeSpaceEx
+static inline UINT GetSystemDirectory(char *buffer, UINT size) { if (buffer && size) buffer[0] = 0; return 0; }
+static inline UINT GetWindowsDirectory(char *buffer, UINT size) { if (buffer && size) buffer[0] = 0; return 0; }
+/* Windows XP (5.1), as GetVersionEx reports. */
+static inline DWORD GetVersion(void) { return 0x0A280105UL; }
+
+static inline LONG InterlockedIncrement(volatile LONG *v) { return __sync_add_and_fetch(v, 1); }
+static inline LONG InterlockedDecrement(volatile LONG *v) { return __sync_sub_and_fetch(v, 1); }
+static inline HANDLE GetCurrentProcess(void) { return (HANDLE)(intptr_t)-1; }
+static inline BOOL SetForegroundWindow(HWND) { return TRUE; }
+
+static inline HRSRC FindResourceEx(HMODULE module, const char *type, const char *name, WORD)
+{
+	return FindResource(module, name, type);
+}
+
+typedef struct _STARTUPINFO { DWORD cb; char *lpReserved, *lpDesktop, *lpTitle; DWORD dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags; WORD wShowWindow, cbReserved2; BYTE *lpReserved2; HANDLE hStdInput, hStdOutput, hStdError; } STARTUPINFO;
+typedef struct _PROCESS_INFORMATION { HANDLE hProcess, hThread; DWORD dwProcessId, dwThreadId; } PROCESS_INFORMATION;
+static inline BOOL CreateProcess(const char *, char *, void *, void *, BOOL, DWORD, void *, const char *, STARTUPINFO *, PROCESS_INFORMATION *info)
+{
+	if (info) memset(info, 0, sizeof(*info));
+	return FALSE;
+}
+static inline HINSTANCE ShellExecute(HWND, const char *, const char *, const char *, const char *, INT)
+{
+	return (HINSTANCE)(intptr_t)2; /* <= 32 means "failed" */
+}
+
+
+/* ---- Console (dedicated-server text UI). Output goes to stdout. -------- */
+typedef struct _COORD { SHORT X; SHORT Y; } COORD;
+typedef struct _SMALL_RECT { SHORT Left, Top, Right, Bottom; } SMALL_RECT;
+typedef struct _CONSOLE_SCREEN_BUFFER_INFO {
+	COORD dwSize; COORD dwCursorPosition; WORD wAttributes; SMALL_RECT srWindow; COORD dwMaximumWindowSize;
+} CONSOLE_SCREEN_BUFFER_INFO;
+#define STD_INPUT_HANDLE  ((DWORD)-10)
+#define STD_OUTPUT_HANDLE ((DWORD)-11)
+#define STD_ERROR_HANDLE  ((DWORD)-12)
+#define FOREGROUND_BLUE 0x1
+#define FOREGROUND_GREEN 0x2
+#define FOREGROUND_RED 0x4
+#define FOREGROUND_INTENSITY 0x8
+#define BACKGROUND_BLUE 0x10
+#define BACKGROUND_GREEN 0x20
+#define BACKGROUND_RED 0x40
+#define BACKGROUND_INTENSITY 0x80
+static inline BOOL AllocConsole(void) { return TRUE; }
+static inline BOOL FreeConsole(void) { return TRUE; }
+static inline HANDLE GetStdHandle(DWORD which) { return (HANDLE)(intptr_t)(0x7000 + (int)(-(LONG)which)); }
+static inline BOOL SetConsoleTitle(const char *) { return TRUE; }
+#define SetConsoleTitleA SetConsoleTitle
+static inline BOOL SetConsoleTextAttribute(HANDLE, WORD) { return TRUE; }
+static inline BOOL SetConsoleCursorPosition(HANDLE, COORD) { return TRUE; }
+static inline BOOL SetConsoleScreenBufferSize(HANDLE, COORD) { return TRUE; }
+static inline BOOL GetConsoleScreenBufferInfo(HANDLE, CONSOLE_SCREEN_BUFFER_INFO *info)
+{
+	memset(info, 0, sizeof(*info));
+	info->dwSize.X = 80; info->dwSize.Y = 25;
+	info->srWindow.Right = 79; info->srWindow.Bottom = 24;
+	info->dwMaximumWindowSize = info->dwSize;
+	return TRUE;
+}
+static inline BOOL FillConsoleOutputCharacter(HANDLE, char, DWORD len, COORD, DWORD *written) { if (written) *written = len; return TRUE; }
+#define FillConsoleOutputCharacterA FillConsoleOutputCharacter
+static inline BOOL FillConsoleOutputAttribute(HANDLE, WORD, DWORD len, COORD, DWORD *written) { if (written) *written = len; return TRUE; }
+
+/* ---- Time formatting ---------------------------------------------------- */
+#define TIME_NOMINUTESORSECONDS 0x1
+#define TIME_NOSECONDS 0x2
+#define TIME_NOTIMEMARKER 0x4
+#define TIME_FORCE24HOURFORMAT 0x8
+#define DATE_SHORTDATE 0x1
+#define DATE_LONGDATE 0x2
+#define LOCALE_SYSTEM_DEFAULT 0x0800
+int GetTimeFormat(LCID locale, DWORD flags, const SYSTEMTIME *time, const char *format, char *out, int size);
+int GetDateFormat(LCID locale, DWORD flags, const SYSTEMTIME *time, const char *format, char *out, int size);
+#define GetTimeFormatA GetTimeFormat
+#define GetDateFormatA GetDateFormat
+BOOL SystemTimeToFileTime(const SYSTEMTIME *in, FILETIME *out);
+
+/* ---- Processes and windows (slave servers, single instance) ------------ */
+#define STILL_ACTIVE 259
+#define PROCESS_TERMINATE 0x0001
+#define PROCESS_QUERY_INFORMATION 0x0400
+#define PROCESS_ALL_ACCESS 0x1F0FFF
+#define SYNCHRONIZE 0x00100000L
+#define MUTEX_ALL_ACCESS 0x1F0001
+DWORD GetCurrentProcessId(void);
+BOOL GetProcessTimes(HANDLE process, FILETIME *creation, FILETIME *exit_time, FILETIME *kernel, FILETIME *user);
+void ExitProcess(UINT code);
+void ExitThread(DWORD code);
+static inline HANDLE OpenProcess(DWORD, BOOL, DWORD) { return NULL; }
+static inline BOOL TerminateProcess(HANDLE, UINT) { return FALSE; }
+static inline BOOL GetExitCodeProcess(HANDLE, DWORD *code) { if (code) *code = 0; return FALSE; }
+static inline DWORD GetProcessVersion(DWORD) { return 0; }
+static inline HWND FindWindow(const char *, const char *) { return NULL; }
+#define FindWindowA FindWindow
+static inline DWORD GetWindowThreadProcessId(HWND, DWORD *pid) { if (pid) *pid = 0; return 0; }
+static inline HANDLE OpenMutex(DWORD, BOOL, const char *) { return NULL; }
+#define OpenMutexA OpenMutex
+extern HINSTANCE ProgramInstance;
+static inline HMODULE GetModuleHandle(const char *) { return (HMODULE)ProgramInstance; }
+#define GetModuleHandleA GetModuleHandle
+/* Keyboard accelerator tables: the port handles hotkeys itself. */
+static inline HACCEL LoadAccelerators(HINSTANCE, const char *) { return NULL; }
+#define LoadAcceleratorsA LoadAccelerators
+BOOL GetDiskFreeSpace(const char *root, DWORD *sectors_per_cluster, DWORD *bytes_per_sector, DWORD *free_clusters, DWORD *total_clusters);
+#define GetDiskFreeSpaceA GetDiskFreeSpace
+
+/* ---- Resources and version info ---------------------------------------- */
+#ifndef RT_STRING
+#define RT_STRING MAKEINTRESOURCE(6)
+#endif
+typedef struct tagVS_FIXEDFILEINFO {
+	DWORD dwSignature, dwStrucVersion, dwFileVersionMS, dwFileVersionLS, dwProductVersionMS, dwProductVersionLS;
+	DWORD dwFileFlagsMask, dwFileFlags, dwFileOS, dwFileType, dwFileSubtype, dwFileDateMS, dwFileDateLS;
+} VS_FIXEDFILEINFO;
+static inline DWORD GetFileVersionInfoSize(const char *, DWORD *handle) { if (handle) *handle = 0; return 0; }
+static inline BOOL GetFileVersionInfo(const char *, DWORD, DWORD, void *) { return FALSE; }
+static inline BOOL VerQueryValue(const void *, const char *, void **out, UINT *len) { if (out) *out = NULL; if (len) *len = 0; return FALSE; }
+#define GetFileVersionInfoSizeA GetFileVersionInfoSize
+#define GetFileVersionInfoA GetFileVersionInfo
+#define VerQueryValueA VerQueryValue
+
 #endif
