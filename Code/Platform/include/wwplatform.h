@@ -534,6 +534,7 @@ DWORD  WaitForSingleObject(HANDLE handle, DWORD milliseconds);
 /* Starts a detached-style thread whose handle can be waited on (signalled
 ** when the function returns). Returns the HANDLE cast to uintptr_t, or -1. */
 uintptr_t _beginthread(void (*start)(void *), unsigned stack_size, void *arg);
+uintptr_t _beginthreadex(void *security, unsigned stack_size, unsigned (__stdcall *start)(void *), void *arg, unsigned flags, unsigned *thread_id);
 
 /* CreateFile for whole-file text and data access. */
 #define GENERIC_READ      0x80000000UL

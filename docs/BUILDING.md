@@ -40,7 +40,7 @@ and build) under `~` is fastest.
 | `ww3d2`, `wwphys`, `WWAudio`, `wwui` | Build and link on Linux. Graphics run on a stand-in Direct3D 8 that keeps textures and settings in memory but draws nothing (`Code/Platform/src/d3d8_device.cpp`); sound runs on a silent stand-in for Miles (`mss_null.cpp`). `tests/engine_link_test.cpp` starts the renderer, draws an empty frame and shuts down |
 | `Combat` | Builds on Linux (game logic). Input comes from `Code/Platform`'s event queue through `Combat/directinput_port.cpp` |
 | `Scripts` | Builds on Linux and is linked into the game; it registers itself as `SCRIPTS.DLL` so the game's `LoadLibrary` calls find it |
-| `Commando` | Builds on Linux as a library (menus, game modes, console, network setup). `WINMAIN.CPP` is left out until the port has its own entry point |
+| `Commando` | Builds on Linux. `Commando/port_main.cpp` replaces `WINMAIN.CPP` and everything links into one program, `renegade`. It needs your own game files: run `renegade --data <your Renegade folder>` (the folder holding `data/always.dat`). Without them it says so and exits. No window yet |
 | `WWOnline`, `SControl`, `BinkMovie` | Build on Linux. Westwood Online stays switched off (its COM objects can never be created). GameSpy, CD-key checks, the IE web browser and Bink video are not in the source release, so `*_null.cpp` stand-ins make them do nothing; cutscenes are skipped for now |
 
 ## Notes for contributors

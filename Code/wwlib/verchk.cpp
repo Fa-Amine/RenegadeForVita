@@ -115,6 +115,7 @@ bool GetFileCreationTime(char* filename, FILETIME* createTime)
 	}
 
 
+#ifdef _MSC_VER // port: reads Windows .exe (PE) headers; no callers outside this file
 ////////////////////////////////////////////////////////////////////////
 //
 //	Get_Image_File_Header
@@ -226,3 +227,5 @@ Compare_EXE_Version (int app_instance, const char *filename)
 
 	return retval;
 }
+
+#endif // _MSC_VER

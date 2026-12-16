@@ -7,8 +7,13 @@ set(WWDEBUG_SOURCES
 # GNU regex, registry) are left out; Code/Platform supplies replacements.
 set(WWLIB_SOURCES
     Code/wwlib/argv.cpp
+    Code/wwlib/_mono.cpp
+    Code/wwlib/mono.cpp
+    Code/wwlib/msgloop.cpp
+    Code/wwlib/verchk.cpp
     Code/wwlib/xsurface.cpp
     Code/wwlib/b64pipe.cpp
+    Code/wwlib/blit.cpp
     Code/wwlib/b64straw.cpp
     Code/wwlib/base64.cpp
     Code/wwlib/blowfish.cpp
@@ -609,13 +614,16 @@ set(SCRIPTS_SOURCES
     ${CODE}/Scripts/Toolkit_Triggers.cpp
     ${CODE}/Scripts/mission08.cpp
     ${CODE}/Scripts/scripts.cpp
-    ${CODE}/Scripts/strtrim.cpp
+    # Scripts/strtrim.cpp: wwlib/trim.cpp has the same strtrim() and both are linked into one program
 )
 
 # Commando: the game itself (menus, network game modes, startup). Generated
-# from Commando/commando.dsp. GameSpy, CD-key, NAT (SNMP) and the embedded web
-# browser are swapped for *_null.cpp stand-ins (online services are dead).
+# from Commando/commando.dsp. GameSpy, CD-key checks, the bandwidth tester and
+# the embedded web browser are swapped for *_null.cpp stand-ins (their servers
+# are gone).
 set(COMMANDO_SOURCES
+    ${CODE}/BandTest/BandTest_null.cpp
+    ${CODE}/Commando/NAT.cpp
     ${CODE}/Commando/AnnounceEvent.cpp
     ${CODE}/Commando/apppacketstats.cpp
     ${CODE}/Commando/AutoStart.cpp
@@ -827,6 +835,7 @@ set(COMMANDO_SOURCES
 
 # Westwood Online client (dormant: COM objects never get created).
 set(WWONLINE_SOURCES
+    ${CODE}/WWOnline/wolapi_guids.cpp
     ${CODE}/WWOnline/GameResField.cpp
     ${CODE}/WWOnline/GameResPacket.cpp
     ${CODE}/WWOnline/PingProfile.cpp

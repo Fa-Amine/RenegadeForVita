@@ -98,6 +98,7 @@ inline void Register_Application_Exception_Callback(void (*)(void)) {}
 inline void Register_Application_Version_Callback(char *(*)(void)) {}
 inline void Set_Exit_On_Exception(bool) {}
 inline bool Is_Trying_To_Exit(void) { return false; }
+unsigned long Get_Main_Thread_ID(void); // port: Platform/src/platform.cpp
 inline void Load_Image_Helper(void) {}
 
 #endif	//_MSC_VER

@@ -743,3 +743,26 @@ void ExitThread(DWORD code)
 {
 	pthread_exit((void *)(uintptr_t)code);
 }
+
+BOOL GetFileTime(HANDLE handle, FILETIME *creation, FILETIME *last_access, FILETIME *last_write)
+{
+	FILE *f = ww_handle_file(handle);
+	if (f == NULL) return FALSE;
+	struct stat st;
+	if (fstat(fileno(f), &st) != 0) return FALSE;
+	const unsigned long long epoch_diff = 116444736000000000ULL;
+	/* Unix has no creation time; the last change time is the closest match. */
+	if (creation) ww_set_filetime(creation, (unsigned long long)st.st_ctime * 10000000ULL + epoch_diff);
+	if (last_access) ww_set_filetime(last_access, (unsigned long long)st.st_atime * 10000000ULL + epoch_diff);
+	if (last_write) ww_set_filetime(last_write, (unsigned long long)st.st_mtime * 10000000ULL + epoch_diff);
+	return TRUE;
+}
+
+/* The first thread to ask is the main thread: port_main asks before any other
+** thread starts. */
+static unsigned long ww_main_thread_id = 0;
+unsigned long Get_Main_Thread_ID(void)
+{
+	if (ww_main_thread_id == 0) ww_main_thread_id = (unsigned long)(uintptr_t)pthread_self();
+	return ww_main_thread_id;
+}

@@ -156,8 +156,20 @@ target_link_libraries(scontrol PUBLIC wwnet wwlib)
 
 # The game itself: startup, menus, network game modes, console.
 add_library(commando STATIC ${COMMANDO_SOURCES})
-target_include_directories(commando PUBLIC ${CODE}/Commando ${CODE})
+target_include_directories(commando PUBLIC ${CODE}/Commando ${CODE} ${CODE}/BandTest)
 target_link_libraries(commando PUBLIC combat scripts wwonline binkmovie scontrol wwphys wwui wwaudio ww3d2 wwnet wwtranslatedb wwbitpack wwutil wwsaveload wwmath wwlib wwdebug platform)
+
+# The game program. Run it with --data pointing at your own Renegade install.
+# Many game classes register themselves from static objects (save/load
+# factories, definition factories, mission scripts) that nothing calls by
+# name. A plain static link would drop them, so every library is linked whole.
+add_executable(renegade ${CODE}/Commando/port_main.cpp)
+target_link_libraries(renegade PRIVATE
+    -Wl,--whole-archive
+    commando wwonline combat scripts binkmovie scontrol wwphys wwui wwaudio ww3d2
+    wwnet wwtranslatedb wwbitpack wwutil wwsaveload wwmath wwlib wwdebug platform
+    -Wl,--no-whole-archive
+    pthread)
 
 # Smoke test for the platform layer and core libraries.
 enable_testing()
@@ -169,3 +181,10 @@ add_test(NAME core_smoke_test COMMAND core_smoke_test WORKING_DIRECTORY ${CMAKE_
 add_executable(engine_link_test tests/engine_link_test.cpp)
 target_link_libraries(engine_link_test PRIVATE wwphys wwui wwaudio ww3d2 wwtranslatedb wwsaveload wwmath wwlib wwdebug platform)
 add_test(NAME engine_link_test COMMAND engine_link_test WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+
+# The game program starts, finds every mission script, and explains what to do
+# when no game data is present (the repository never contains game data).
+add_test(NAME renegade_version COMMAND renegade --version)
+set_tests_properties(renegade_version PROPERTIES PASS_REGULAR_EXPRESSION "[1-9][0-9]* mission scripts linked")
+add_test(NAME renegade_no_data COMMAND renegade --data ${CMAKE_CURRENT_BINARY_DIR}/no-such-folder)
+set_tests_properties(renegade_no_data PROPERTIES PASS_REGULAR_EXPRESSION "no game data found")

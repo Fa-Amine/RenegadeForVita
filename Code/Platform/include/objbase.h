@@ -93,8 +93,14 @@ struct IClassFactory : public IUnknown {
 	virtual HRESULT CreateInstance(IUnknown *outer, REFIID riid, void **object) = 0;
 	virtual HRESULT LockServer(BOOL lock) = 0;
 };
+#ifdef __cplusplus
+extern "C" {
+#endif
 extern const IID IID_IUnknown;
 extern const IID IID_IClassFactory;
+#ifdef __cplusplus
+}
+#endif
 
 /* Types used by D3D8 method signatures the engine never calls. */
 typedef struct _RGNDATAHEADER { DWORD dwSize, iType, nCount, nRgnSize; RECT rcBound; } RGNDATAHEADER;
