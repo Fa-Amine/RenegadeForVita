@@ -261,8 +261,8 @@ public:
 
 	// Array-like access (does not grow)
 	int				Count(void) const						{ return(ActiveCount); }
-	T &				operator[](int index)				{ assert(index < ActiveCount); return(Vector[index]); } 
-	T const &		operator[](int index) const		{ assert(index < ActiveCount); return(Vector[index]); }
+	T &				operator[](int index)				{ assert(index < ActiveCount); return(this->Vector[index]); } 
+	T const &		operator[](int index) const		{ assert(index < ActiveCount); return(this->Vector[index]); }
 
 	// Change maximum size of vector
 	virtual bool	Resize(int newsize);
@@ -325,9 +325,9 @@ inline SimpleDynVecClass<T>::SimpleDynVecClass(int size) :
 template<class T>
 inline SimpleDynVecClass<T>::~SimpleDynVecClass(void)
 {
-	if (Vector != NULL) {
-		delete[] Vector;
-		Vector = NULL;
+	if (this->Vector != NULL) {
+		delete[] this->Vector;
+		this->Vector = NULL;
 	}
 }
 
@@ -370,7 +370,7 @@ inline bool SimpleDynVecClass<T>::Resize(int newsize)
 template<class T>
 inline bool SimpleDynVecClass<T>::Add(T const & object,int new_size_hint)
 {
-	if (ActiveCount >= VectorMax) {
+	if (ActiveCount >= this->VectorMax) {
 		
 		/*
 		** We are out of space so tell the vector to grow
@@ -406,7 +406,7 @@ inline T *  SimpleDynVecClass<T>::Add_Multiple( int number_to_add )
 	int index = ActiveCount;
 	ActiveCount += number_to_add;
 
-	if (ActiveCount >= VectorMax) {
+	if (ActiveCount >= this->VectorMax) {
 		
 		/*
 		** We are out of space so tell the vector to grow
@@ -414,7 +414,7 @@ inline T *  SimpleDynVecClass<T>::Add_Multiple( int number_to_add )
 		Grow( ActiveCount );
 	}
 
-	return &Vector[index];
+	return &this->Vector[index];
 }
 
 
@@ -445,7 +445,7 @@ inline bool SimpleDynVecClass<T>::Delete(int index,bool allow_shrink)
 	** cannot be used for classes that cannot be memcopied!!
 	*/
 	if (index < ActiveCount-1) {
-		memmove(&(Vector[index]),&(Vector[index+1]),(ActiveCount - index - 1) * sizeof(T));
+		memmove(&(this->Vector[index]),&(this->Vector[index+1]),(ActiveCount - index - 1) * sizeof(T));
 	}
 	ActiveCount--;
 
@@ -514,7 +514,7 @@ inline bool SimpleDynVecClass<T>::Delete_Range(int start,int count,bool allow_sh
 	** cannot be used for classes that cannot be memcopied!!
 	*/
 	if (start < ActiveCount - count) {
-		memmove(&(Vector[start]),&(Vector[start + count]),(ActiveCount - start - count) * sizeof(T));
+		memmove(&(this->Vector[start]),&(this->Vector[start + count]),(ActiveCount - start - count) * sizeof(T));
 	}
 
 	ActiveCount -= count;
@@ -603,7 +603,7 @@ inline bool SimpleDynVecClass<T>::Shrink(void)
 	/*
 	** Shrink the array if it is wasting more than 25%
 	*/
-	if (ActiveCount < VectorMax/4) {
+	if (ActiveCount < this->VectorMax/4) {
 		return Resize(ActiveCount);
 	}
 	return true;

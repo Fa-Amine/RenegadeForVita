@@ -1,0 +1,85 @@
+# Renegade for Vita: build for Linux (debug builds) and, later, the PS Vita.
+#
+# Linux:  cmake -B build -DCMAKE_BUILD_TYPE=Debug && cmake --build build -j
+#
+# The original Visual C++ 6 workspace (Code/commando.dsw) is left untouched.
+# Game data is never part of this repository; the game reads it from the
+# player's own copy at run time.
+
+cmake_minimum_required(VERSION 3.16)
+project(RenegadeForVita LANGUAGES C CXX)
+
+option(RENEGADE_LINUX_32BIT "Build 32-bit on Linux (the engine assumes 32-bit pointers)" ON)
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND RENEGADE_LINUX_32BIT)
+    add_compile_options(-m32)
+    add_link_options(-m32)
+endif()
+
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Debug)
+endif()
+
+# The code base is pre-standard C++ (Visual C++ 6). gnu++98 plus -fpermissive
+# accepts most of it; the rest is fixed in the sources. -fshort-wchar keeps
+# wchar_t 16-bit, as on Windows, so strings match the game's data files.
+set(CMAKE_CXX_STANDARD 98)
+set(CMAKE_CXX_EXTENSIONS ON)
+add_compile_options(
+    -fshort-wchar
+    -fno-strict-aliasing
+    $<$<COMPILE_LANGUAGE:CXX>:-fpermissive>
+    -Wno-narrowing
+    -w
+)
+add_compile_definitions(
+    _UNIX
+    STDC_HEADERS
+    REGEX_MALLOC
+    $<$<CONFIG:Debug>:_DEBUG>
+    $<$<CONFIG:Debug>:WWDEBUG>
+    $<$<NOT:$<CONFIG:Debug>>:NDEBUG>
+)
+
+set(CODE ${CMAKE_SOURCE_DIR}/Code)
+include(cmake/Sources.cmake)
+
+# Platform layer: Win32 replacements for Linux and the Vita.
+add_library(platform STATIC
+    Code/Platform/src/platform.cpp
+    Code/Platform/src/wwwchar.cpp
+    Code/Platform/src/registry_ini.cpp
+)
+target_include_directories(platform PUBLIC
+    ${CODE}/Platform/include
+    ${CODE}/wwdebug
+    ${CODE}/wwlib
+)
+find_package(Threads REQUIRED)
+target_link_libraries(platform PUBLIC Threads::Threads)
+
+add_library(wwdebug STATIC ${WWDEBUG_SOURCES})
+target_include_directories(wwdebug PUBLIC ${CODE}/wwdebug)
+target_link_libraries(wwdebug PUBLIC platform)
+
+add_library(wwlib STATIC ${WWLIB_SOURCES})
+target_include_directories(wwlib PUBLIC ${CODE}/wwlib)
+target_link_libraries(wwlib PUBLIC wwdebug platform)
+# wwdebug's memory log uses wwlib's allocator, so the two depend on each other.
+target_link_libraries(wwdebug PUBLIC wwlib)
+
+# wwmath and wwsaveload depend on each other (curves are saveable objects).
+add_library(wwmath STATIC ${WWMATH_SOURCES})
+target_include_directories(wwmath PUBLIC ${CODE}/WWMath ${CODE}/wwsaveload)
+target_link_libraries(wwmath PUBLIC wwlib)
+
+add_library(wwsaveload STATIC ${WWSAVELOAD_SOURCES})
+target_include_directories(wwsaveload PUBLIC ${CODE}/wwsaveload ${CODE}/WWMath)
+target_link_libraries(wwsaveload PUBLIC wwlib)
+target_link_libraries(wwmath PUBLIC wwsaveload)
+
+# Smoke test for the platform layer and core libraries.
+enable_testing()
+add_executable(core_smoke_test tests/core_smoke_test.cpp)
+target_link_libraries(core_smoke_test PRIVATE wwmath wwsaveload wwlib wwdebug platform)
+add_test(NAME core_smoke_test COMMAND core_smoke_test WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})

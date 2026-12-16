@@ -51,7 +51,7 @@
 #include <assert.h>
 #include <string.h>
 #include <signal.h>
-#include "except.h"
+#include "Except.h"
 
 
 static PrintFunc			_CurMessageHandler = NULL;
@@ -295,6 +295,13 @@ void WWDebug_Assert_Fail(const char * expr,const char * file, int line)
 
 	} else {
 
+#ifdef _UNIX
+		// No message box here: log the assert and stop in the debugger if
+		// one is attached, otherwise abort so a core dump is written.
+		fprintf(stderr, "Assert failed: %s, file %s line %d\n", expr, file, line);
+		fflush(stderr);
+		raise(SIGABRT);
+#else
 		/*
 		// If the exception handler is try to quit the game then don't show an assert.
 		*/
@@ -316,6 +323,7 @@ void WWDebug_Assert_Fail(const char * expr,const char * file, int line)
 			_asm int 3;
       	return;
 		}
+#endif
    }
 }
 #endif
@@ -456,6 +464,10 @@ void WWDebug_Profile_Stop( const char * title)
  *=============================================================================================*/
 void WWDebug_DBWin32_Message_Handler( const char * str )
 {
+#ifdef _UNIX
+	fputs(str, stderr);
+	return;
+#else
 
     HANDLE heventDBWIN;  /* DBWIN32 synchronization object */
     HANDLE heventData;   /* data passing synch object */
@@ -513,5 +525,6 @@ void WWDebug_DBWin32_Message_Handler( const char * str )
     CloseHandle(heventDBWIN);
 
     return;
+#endif
 }
 #endif // WWDEBUG

@@ -17,6 +17,7 @@
 */
 
 #include "cpudetect.h"
+#include <time.h>
 #include "wwstring.h"
 #include "wwdebug.h"
 #include "thread.h"
@@ -146,6 +147,11 @@ const char* CPUDetectClass::Get_Processor_Manufacturer_Name()
 
 static unsigned Calculate_Processor_Speed(__int64& ticks_per_second)
 {
+#if !(defined(_MSC_VER) && defined(_M_IX86))
+	// No portable cycle counter: report an unknown speed.
+	ticks_per_second=0;
+	return 0;
+#else
 	struct {
 		unsigned timer0_h;
 		unsigned timer0_l;
@@ -172,6 +178,7 @@ static unsigned Calculate_Processor_Speed(__int64& ticks_per_second)
 	__int64 t=*(__int64*)&Time.timer1_h-*(__int64*)&Time.timer0_h;
 	ticks_per_second=(1000/200)*t;	// Ticks per second
 	return unsigned(t/(elapsed*1000));
+#endif
 }
 
 void CPUDetectClass::Init_Processor_Speed()
@@ -829,6 +836,11 @@ void CPUDetectClass::Init_CPUID_Instruction()
 {
 	unsigned long cpuid_available=0;
 
+#if !(defined(_MSC_VER) && defined(_M_IX86))
+	// CPUID is x86-only; other platforms report no CPUID support.
+	HasCPUIDInstruction=false;
+	return;
+#else
    // The pushfd/popfd commands are done using emits
    // because CodeWarrior seems to have problems with
    // the command (huh?)
@@ -854,6 +866,7 @@ done:
 		pop ebx
 	}
 	HasCPUIDInstruction=!!cpuid_available;
+#endif
 }
 
 void CPUDetectClass::Init_Processor_Features()
@@ -885,6 +898,15 @@ void CPUDetectClass::Init_Processor_Features()
 
 void CPUDetectClass::Init_Memory()
 {
+#ifdef _UNIX
+	long pages=sysconf(_SC_PHYS_PAGES);
+	long avail=sysconf(_SC_AVPHYS_PAGES);
+	long page_size=sysconf(_SC_PAGESIZE);
+	TotalPhysicalMemory=(pages>0 && page_size>0) ? (unsigned)((unsigned long long)pages*page_size > 0xffffffffull ? 0xffffffffu : pages*page_size) : 0;
+	AvailablePhysicalMemory=(avail>0 && page_size>0) ? (unsigned)((unsigned long long)avail*page_size > 0xffffffffull ? 0xffffffffu : avail*page_size) : 0;
+	TotalPageMemory=AvailablePageMemory=0;
+	TotalVirtualMemory=AvailableVirtualMemory=0;
+#else
 	MEMORYSTATUS mem;
 	GlobalMemoryStatus(&mem);
 	TotalPhysicalMemory=mem.dwTotalPhys;
@@ -893,10 +915,15 @@ void CPUDetectClass::Init_Memory()
 	AvailablePageMemory=mem.dwAvailPageFile;
 	TotalVirtualMemory=mem.dwTotalVirtual;
 	AvailableVirtualMemory=mem.dwAvailVirtual;
+#endif
 }
 
 void CPUDetectClass::Init_OS()
 {
+#ifdef _UNIX
+	OSVersionNumberMajor=OSVersionNumberMinor=OSVersionBuildNumber=OSVersionPlatformId=0;
+	OSVersionExtraInfo="";
+#else
 	OSVERSIONINFO os;
 	os.dwOSVersionInfoSize=sizeof(os);
 	GetVersionEx(&os);
@@ -906,6 +933,7 @@ void CPUDetectClass::Init_OS()
 	OSVersionBuildNumber=os.dwBuildNumber;
 	OSVersionPlatformId=os.dwPlatformId;
 	OSVersionExtraInfo=os.szCSDVersion;
+#endif
 }
 
 bool CPUDetectClass::CPUID(
@@ -922,6 +950,7 @@ bool CPUDetectClass::CPUID(
 	unsigned u_ecx;
 	unsigned u_edx;
 
+#if defined(_MSC_VER) && defined(_M_IX86)
 	__asm
 	{
 		pushad
@@ -936,6 +965,9 @@ bool CPUDetectClass::CPUID(
 		mov		[u_edx],edx
 		popad
 	}
+#else
+	u_eax=u_ebx=u_ecx=u_edx=0;
+#endif
 
 	u_eax_=u_eax;
 	u_ebx_=u_ebx;
@@ -1050,9 +1082,14 @@ void CPUDetectClass::Init_Compact_Log()
 {
 	StringClass work(0,true);
 
+#ifdef _UNIX
+	tzset();
+	COMPACTLOG(("%d\t",(int)(timezone/60)));
+#else
 	TIME_ZONE_INFORMATION time_zone;
 	GetTimeZoneInformation(&time_zone);
 	COMPACTLOG(("%d\t",time_zone.Bias));
+#endif
 
 	OSInfoStruct os_info;
 	Get_OS_Info(os_info,OSVersionPlatformId,OSVersionNumberMajor,OSVersionNumberMinor,OSVersionBuildNumber);

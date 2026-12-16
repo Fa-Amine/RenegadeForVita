@@ -149,6 +149,10 @@ template <class T> T max(T a,T b)
 #include	"watcom.h"
 #endif
 
+#if defined(__GNUC__)
+#include	"gcc.h"
+#endif
+
 
 #ifndef	NULL
 	#define	NULL		0

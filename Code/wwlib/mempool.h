@@ -157,8 +157,16 @@ private:
 ** Macro to declare the allocator for your class.  Put this in the cpp file for
 ** the class.
 */
+#if defined(_MSC_VER)
 #define DEFINE_AUTO_POOL(T,BLOCKSIZE) \
 ObjectPoolClass<T,BLOCKSIZE> AutoPoolClass<T,BLOCKSIZE>::Allocator;
+#else
+// Standard C++: one generic definition of the static pool serves every
+// AutoPoolClass instantiation, so DEFINE_AUTO_POOL has nothing to do.
+template<class T, int BLOCK_SIZE>
+ObjectPoolClass<T,BLOCK_SIZE> AutoPoolClass<T,BLOCK_SIZE>::Allocator;
+#define DEFINE_AUTO_POOL(T,BLOCKSIZE)
+#endif
 
 
 /***********************************************************************************************

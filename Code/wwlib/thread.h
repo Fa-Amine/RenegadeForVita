@@ -99,6 +99,9 @@ protected:
 
 private:
 	static void __cdecl Internal_Thread_Function(void*);
+#ifdef _UNIX
+	static void *Posix_Thread_Entry(void*);
+#endif
 	volatile unsigned long handle;
 	int thread_priority;
 };
