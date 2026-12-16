@@ -15,6 +15,21 @@ cmake --build build -j
 cd build && ctest --output-on-failure
 ```
 
+### Windows (WSL)
+
+Build under WSL2 Ubuntu with the same commands. If the source is on a Windows
+drive (`/mnt/c/...`), put the build folder in your Linux home instead:
+
+```sh
+cmake -S . -B ~/rfv-build -DCMAKE_BUILD_TYPE=Debug
+cmake --build ~/rfv-build -j
+cd ~/rfv-build && ctest --output-on-failure
+```
+
+CMake can fail with "Operation not permitted" when the build folder is on a
+Windows drive, and builds there are much slower. Keeping everything (source
+and build) under `~` is fastest.
+
 ## What builds today
 
 | Module | State |
