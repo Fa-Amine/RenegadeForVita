@@ -60,6 +60,7 @@ add_library(platform STATIC
     Code/Platform/src/d3d8_device.cpp
     Code/Platform/src/d3dx8.cpp
     Code/Platform/src/ww_input.cpp
+    Code/Platform/src/ww_gamepad.cpp
     Code/Platform/src/wwwchar.cpp
     Code/Platform/src/registry_ini.cpp
 )
@@ -263,6 +264,12 @@ add_test(NAME font_render_test COMMAND font_render_test)
 add_executable(audio_mixer_test tests/audio_mixer_test.cpp)
 target_link_libraries(audio_mixer_test PRIVATE platform)
 add_test(NAME audio_mixer_test COMMAND audio_mixer_test WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+
+# Twin-stick gamepad: stick and button states become the keys and mouse
+# movements the game's bindings use.
+add_executable(gamepad_test tests/gamepad_test.cpp)
+target_link_libraries(gamepad_test PRIVATE platform)
+add_test(NAME gamepad_test COMMAND gamepad_test)
 
 # Window and input (only when SDL was found): fake key, mouse and close events
 # reach the game's input queue as DirectInput codes.

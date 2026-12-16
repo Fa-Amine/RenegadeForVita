@@ -8,6 +8,7 @@
 
 #include "ww_window.h"
 #include "ww_input.h"
+#include "ww_gamepad.h"
 #include "wwplatform.h"
 #include "dinput.h"
 #include <SDL.h>
@@ -100,6 +101,10 @@ static int ww_sdl_to_dik(SDL_Scancode sc)
 	}
 }
 
+/* Gamepad state (see ww_pad_poll below). */
+static SDL_GameController *ww_pad = NULL;
+static Uint32 ww_pad_last_ticks = 0;
+
 bool ww_window_available(void) { return true; }
 bool ww_window_has_gl(void) { return ww_gl_context != NULL; }
 void ww_window_swap(void) { if (ww_sdl_window && ww_gl_context) SDL_GL_SwapWindow(ww_sdl_window); }
@@ -107,7 +112,7 @@ void ww_window_swap(void) { if (ww_sdl_window && ww_gl_context) SDL_GL_SwapWindo
 bool ww_window_open(const char *title, int width, int height, bool fullscreen)
 {
 	if (ww_sdl_window != NULL) return true;
-	if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) != 0) {
+	if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMECONTROLLER) != 0) {
 		fprintf(stderr, "Renegade: cannot start SDL video: %s\n", SDL_GetError());
 		return false;
 	}
@@ -150,10 +155,14 @@ void ww_window_close(void)
 		SDL_GL_DeleteContext(ww_gl_context);
 		ww_gl_context = NULL;
 	}
+	if (ww_pad) {
+		SDL_GameControllerClose(ww_pad);
+		ww_pad = NULL;
+	}
 	SDL_DestroyWindow(ww_sdl_window);
 	ww_sdl_window = NULL;
 	MainWindow = NULL;
-	SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS);
+	SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMECONTROLLER);
 }
 
 void ww_window_set_quit_handler(void (*handler)(int)) { ww_quit_handler = handler; }
@@ -168,9 +177,56 @@ static int ww_sdl_mouse_button(Uint8 button)
 	}
 }
 
+/* ---- Gamepad (see ww_gamepad.h) ---- */
+
+static void ww_pad_open_first(void)
+{
+	if (ww_pad) return;
+	for (int i = 0; i < SDL_NumJoysticks(); i++) {
+		if (SDL_IsGameController(i) && (ww_pad = SDL_GameControllerOpen(i)) != NULL) {
+			printf("Renegade: using game controller '%s'\n", SDL_GameControllerName(ww_pad));
+			return;
+		}
+	}
+}
+
+static float ww_pad_axis(SDL_GameControllerAxis axis)
+{
+	return SDL_GameControllerGetAxis(ww_pad, axis) / 32767.0f;
+}
+
+static void ww_pad_poll(void)
+{
+	Uint32 now = SDL_GetTicks();
+	float seconds = ww_pad_last_ticks ? (now - ww_pad_last_ticks) / 1000.0f : 0.0f;
+	ww_pad_last_ticks = now;
+	if (ww_pad == NULL) return;
+	static const struct { SDL_GameControllerButton b; unsigned bit; } map[] = {
+		{ SDL_CONTROLLER_BUTTON_A, WW_PAD_SOUTH }, { SDL_CONTROLLER_BUTTON_B, WW_PAD_EAST },
+		{ SDL_CONTROLLER_BUTTON_X, WW_PAD_WEST }, { SDL_CONTROLLER_BUTTON_Y, WW_PAD_NORTH },
+		{ SDL_CONTROLLER_BUTTON_LEFTSHOULDER, WW_PAD_L1 }, { SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, WW_PAD_R1 },
+		{ SDL_CONTROLLER_BUTTON_START, WW_PAD_START }, { SDL_CONTROLLER_BUTTON_BACK, WW_PAD_SELECT },
+		{ SDL_CONTROLLER_BUTTON_DPAD_UP, WW_PAD_DPAD_UP }, { SDL_CONTROLLER_BUTTON_DPAD_DOWN, WW_PAD_DPAD_DOWN },
+		{ SDL_CONTROLLER_BUTTON_DPAD_LEFT, WW_PAD_DPAD_LEFT }, { SDL_CONTROLLER_BUTTON_DPAD_RIGHT, WW_PAD_DPAD_RIGHT },
+	};
+	WWGamepadState st;
+	st.buttons = 0;
+	for (size_t i = 0; i < sizeof(map) / sizeof(map[0]); i++) {
+		if (SDL_GameControllerGetButton(ww_pad, map[i].b)) st.buttons |= map[i].bit;
+	}
+	if (ww_pad_axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT) > 0.5f) st.buttons |= WW_PAD_L2;
+	if (ww_pad_axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > 0.5f) st.buttons |= WW_PAD_R2;
+	st.lx = ww_pad_axis(SDL_CONTROLLER_AXIS_LEFTX);
+	st.ly = ww_pad_axis(SDL_CONTROLLER_AXIS_LEFTY);
+	st.rx = ww_pad_axis(SDL_CONTROLLER_AXIS_RIGHTX);
+	st.ry = ww_pad_axis(SDL_CONTROLLER_AXIS_RIGHTY);
+	ww_gamepad_update(&st, seconds);
+}
+
 void ww_window_pump_events(void)
 {
 	if (ww_sdl_window == NULL) return;
+	ww_pad_open_first();
 	SDL_Event e;
 	while (SDL_PollEvent(&e)) {
 		switch (e.type) {
@@ -199,10 +255,21 @@ void ww_window_pump_events(void)
 				break;
 			case SDL_WINDOWEVENT:
 				if (e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) GameInFocus = true;
-				else if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) GameInFocus = false;
+				else if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
+					GameInFocus = false;
+					ww_gamepad_release_all();
+				}
+				break;
+			case SDL_CONTROLLERDEVICEREMOVED:
+				if (ww_pad && e.cdevice.which == SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(ww_pad))) {
+					SDL_GameControllerClose(ww_pad);
+					ww_pad = NULL;
+					ww_gamepad_release_all();
+				}
 				break;
 			default:
 				break;
 		}
 	}
+	ww_pad_poll();
 }
