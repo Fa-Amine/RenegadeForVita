@@ -37,9 +37,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 
-#if defined(_MSC_VER)
 #pragma once
-#endif
 
 #ifndef DX8_RENDERER_H
 #define DX8_RENDERER_H
@@ -315,7 +313,7 @@ struct MeshRegKeyStruct
 };
 
 
-inline unsigned int HashTemplateKeyClass<MeshRegKeyStruct>::Get_Hash_Value(const MeshRegKeyStruct& key)
+template<> inline unsigned int HashTemplateKeyClass<MeshRegKeyStruct>::Get_Hash_Value(const MeshRegKeyStruct& key)
 {
 	unsigned int hval = (unsigned int)(key.Model) + (unsigned int)(key.UserLighting);
 	hval = hval + (hval>>5) + (hval>>10) + (hval >> 20);

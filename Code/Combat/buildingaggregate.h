@@ -37,9 +37,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 
-#if defined(_MSC_VER)
 #pragma once
-#endif
 
 #ifndef BUILDINGAGGREGATE_H
 #define BUILDINGAGGREGATE_H

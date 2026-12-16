@@ -72,7 +72,7 @@ template<typename Event> class Observer
 		//! Notifier has ended notification of this event
 		virtual void NotificationEnded(const Notifier<Event>& notifier)
 			{
-			NotifierColl::iterator pos = std::find(mNotifiers.begin(),
+			typename NotifierColl::iterator pos = std::find(mNotifiers.begin(),
 				mNotifiers.end(), &notifier);
 
 			if (pos != mNotifiers.end())

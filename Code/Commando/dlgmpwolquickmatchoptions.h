@@ -35,9 +35,7 @@
  * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-#if defined(_MSC_VER)
 #pragma once
-#endif
 
 #ifndef __DLG_MP_WOL_QUICKMATCH_OPTIONS_H
 #define __DLG_MP_WOL_QUICKMATCH_OPTIONS_H

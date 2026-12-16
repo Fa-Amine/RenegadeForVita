@@ -34,9 +34,7 @@
 *
 ****************************************************************************/
 
-#if defined(_MSC_VER)
 #pragma once
-#endif
 
 #ifndef _SUBTITLE_H_
 #define _SUBTITLE_H_

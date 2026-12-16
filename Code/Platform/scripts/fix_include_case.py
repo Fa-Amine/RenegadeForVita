@@ -13,7 +13,7 @@ import os
 import re
 import sys
 
-INCLUDE_RE = re.compile(rb'^(\s*#\s*include\s*")([^"]+)(")', re.M)
+INCLUDE_RE = re.compile(rb'^(\s*#\s*include\s*["<])([^">]+)([">])', re.M)
 SRC_EXT = ('.cpp', '.c', '.h', '.hpp', '.inl')
 
 
@@ -39,6 +39,15 @@ def main():
 
                 def repl(m):
                     raw = m.group(2).decode('latin-1')
+                    if m.group(1).endswith(b'<'):
+                        # System-style include: only fix it if it names one
+                        # of our own headers (in a different case).
+                        if '/' in raw or '\\' in raw:
+                            return m.group(0)
+                        hits = [index[(d, raw.lower())] for d in search_dirs if (d, raw.lower()) in index]
+                        if hits and raw not in hits:
+                            return m.group(1) + hits[0].encode('latin-1') + m.group(3)
+                        return m.group(0)
                     inc = raw.replace('\\', '/')
                     head, base = os.path.split(inc)
                     if head:

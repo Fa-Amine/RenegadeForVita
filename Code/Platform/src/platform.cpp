@@ -375,3 +375,62 @@ BOOL CloseHandle(HANDLE handle)
 }
 
 }
+
+/* Window size: the Vita screen by default, changed by the platform startup. */
+static int ww_window_width = 960;
+static int ww_window_height = 544;
+
+void ww_set_window_size(int width, int height)
+{
+	if (width > 0) ww_window_width = width;
+	if (height > 0) ww_window_height = height;
+}
+
+void ww_get_window_size(int *width, int *height)
+{
+	if (width) *width = ww_window_width;
+	if (height) *height = ww_window_height;
+}
+
+extern "C" {
+
+BOOL ReadFile(HANDLE handle, void *buffer, DWORD count, DWORD *read, void *overlapped)
+{
+	(void)overlapped;
+	if (!handle || handle == INVALID_HANDLE_VALUE) return FALSE;
+	size_t n = fread(buffer, 1, count, (FILE *)handle);
+	if (read) *read = (DWORD)n;
+	return !ferror((FILE *)handle);
+}
+
+BOOL WriteFile(HANDLE handle, const void *buffer, DWORD count, DWORD *written, void *overlapped)
+{
+	(void)overlapped;
+	if (!handle || handle == INVALID_HANDLE_VALUE) return FALSE;
+	size_t n = fwrite(buffer, 1, count, (FILE *)handle);
+	if (written) *written = (DWORD)n;
+	return n == count;
+}
+
+DWORD GetFileSize(HANDLE handle, DWORD *high)
+{
+	if (high) *high = 0;
+	if (!handle || handle == INVALID_HANDLE_VALUE) return (DWORD)-1;
+	FILE *f = (FILE *)handle;
+	long cur = ftell(f);
+	fseek(f, 0, SEEK_END);
+	long size = ftell(f);
+	fseek(f, cur, SEEK_SET);
+	return (DWORD)size;
+}
+
+DWORD SetFilePointer(HANDLE handle, LONG distance, LONG *distance_high, DWORD method)
+{
+	(void)distance_high;
+	if (!handle || handle == INVALID_HANDLE_VALUE) return (DWORD)-1;
+	int whence = method == FILE_CURRENT ? SEEK_CUR : method == FILE_END ? SEEK_END : SEEK_SET;
+	if (fseek((FILE *)handle, distance, whence) != 0) return (DWORD)-1;
+	return (DWORD)ftell((FILE *)handle);
+}
+
+}

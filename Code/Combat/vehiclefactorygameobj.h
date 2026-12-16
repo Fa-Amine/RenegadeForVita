@@ -32,9 +32,7 @@
  * Functions:                                                                                  * 
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-#if defined(_MSC_VER)
 #pragma once
-#endif
 
 #ifndef	__VEHICLEFACTORYGAMEOBJ_H
 #define	__VEHICLEFACTORYGAMEOBJ_H

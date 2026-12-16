@@ -36,9 +36,7 @@
  * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-#if defined(_MSC_VER)
 #pragma once
-#endif
 
 #ifndef DX8_WRAPPER_H
 #define DX8_WRAPPER_H
@@ -757,6 +755,19 @@ WWINLINE unsigned int DX8Wrapper::Convert_Color(const Vector4& color)
 //
 // ----------------------------------------------------------------------------
 
+#if !(defined(_MSC_VER) && defined(_M_IX86))
+WWINLINE unsigned int DX8Wrapper::Convert_Color(const Vector3& color,float alpha)
+{
+	// Same result as the x86 version: scale to 0..255, truncate toward zero,
+	// pack as AAAAAAAARRRRRRRRGGGGGGGGBBBBBBBB.
+	const float scale = 255.0f;
+	unsigned int a=(unsigned int)(int)(alpha*scale);
+	unsigned int r=(unsigned int)(int)(color[0]*scale);
+	unsigned int g=(unsigned int)(int)(color[1]*scale);
+	unsigned int b=(unsigned int)(int)(color[2]*scale);
+	return (a<<24)|(r<<16)|(g<<8)|b;
+}
+#else
 WWINLINE unsigned int DX8Wrapper::Convert_Color(const Vector3& color,float alpha)
 {
 	const float scale = 255.0;
@@ -828,6 +839,7 @@ not_changed:
 	}
 	return col;
 }
+#endif
 
 // ----------------------------------------------------------------------------
 //
@@ -837,7 +849,11 @@ not_changed:
 
 WWINLINE void DX8Wrapper::Clamp_Color(Vector4& color)
 {
+#if !(defined(_MSC_VER) && defined(_M_IX86))
+	if (true) {
+#else
 	if (!CPUDetectClass::Has_CMOV_Instruction()) {
+#endif
 		for (int i=0;i<4;++i) {
 			float f=(color[i]<0.0f) ? 0.0f : color[i];
 			color[i]=(f>1.0f) ? 1.0f : f;
@@ -845,6 +861,7 @@ WWINLINE void DX8Wrapper::Clamp_Color(Vector4& color)
 		return;
 	}
 
+#if defined(_MSC_VER) && defined(_M_IX86)
 	__asm
 	{
 		mov	esi,dword ptr color
@@ -887,6 +904,7 @@ WWINLINE void DX8Wrapper::Clamp_Color(Vector4& color)
 		cmovnb edi,edx
 		mov dword ptr[esi+12],edi
 	}
+#endif
 }
 
 // ----------------------------------------------------------------------------

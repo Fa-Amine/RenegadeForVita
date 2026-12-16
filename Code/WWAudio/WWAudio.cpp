@@ -36,7 +36,7 @@
 
 
 #include "always.h"
-#include <Windows.H>
+#include <windows.h>
 #include "WWAudio.h"
 #include "wwdebug.h"
 #include "Utils.h"

@@ -47,6 +47,7 @@
 #define _cdecl
 #endif
 #define WINAPI
+#define CONST const
 #define APIENTRY
 #define CALLBACK
 #define PASCAL
@@ -176,6 +177,11 @@ typedef union _LARGE_INTEGER {
 #define wcsnicmp     ww_wcsnicmp
 #define _wcsnicmp    ww_wcsnicmp
 #define _strdup      strdup
+#define lstrcpy      strcpy
+#define lstrcat      strcat
+#define lstrlen      strlen
+#define lstrcmp      strcmp
+#define lstrcmpi     strcasecmp
 #define _isnan       isnan
 #define _finite      isfinite
 #define _hypot       hypot
@@ -216,6 +222,14 @@ static inline char *itoa(int value, char *str, int radix)
 	return str;
 }
 #define _itoa itoa
+
+static inline char *lstrcpyn(char *d, const char *s, int n)
+{
+	if (n <= 0) return d;
+	strncpy(d, s, (size_t)n - 1);
+	d[n - 1] = 0;
+	return d;
+}
 
 #ifdef __cplusplus
 }
@@ -293,6 +307,101 @@ BOOL  QueryPerformanceFrequency(LARGE_INTEGER *freq);
 
 #include <signal.h>
 #define DebugBreak() raise(SIGTRAP)
+
+/* Multimedia timer resolution: not needed with clock_gettime. */
+typedef UINT MMRESULT;
+#define TIMERR_NOERROR 0
+static inline MMRESULT timeBeginPeriod(UINT period) { (void)period; return TIMERR_NOERROR; }
+static inline MMRESULT timeEndPeriod(UINT period)   { (void)period; return TIMERR_NOERROR; }
+
+/* Message boxes: write the text to stderr; the answer is always OK/Yes. */
+#define MB_OK               0x00000000L
+#define MB_OKCANCEL         0x00000001L
+#define MB_ABORTRETRYIGNORE 0x00000002L
+#define MB_YESNOCANCEL      0x00000003L
+#define MB_YESNO            0x00000004L
+#define MB_ICONHAND         0x00000010L
+#define MB_ICONERROR        MB_ICONHAND
+#define MB_ICONQUESTION     0x00000020L
+#define MB_ICONEXCLAMATION  0x00000030L
+#define MB_ICONWARNING      MB_ICONEXCLAMATION
+#define MB_ICONINFORMATION  0x00000040L
+#define MB_SETFOREGROUND    0x00010000L
+#define MB_TASKMODAL        0x00002000L
+#define MB_SYSTEMMODAL      0x00001000L
+#define IDOK     1
+#define IDCANCEL 2
+#define IDABORT  3
+#define IDRETRY  4
+#define IDIGNORE 5
+#define IDYES    6
+#define IDNO     7
+static inline int MessageBox(HWND hwnd, const char *text, const char *caption, UINT type)
+{
+	(void)hwnd;
+	fprintf(stderr, "[%s] %s\n", caption ? caption : "Message", text ? text : "");
+	if ((type & 0xf) == MB_YESNO || (type & 0xf) == MB_YESNOCANCEL) return IDYES;
+	if ((type & 0xf) == MB_ABORTRETRYIGNORE) return IDIGNORE;
+	return IDOK;
+}
+#define MessageBoxA MessageBox
+
+/* Window geometry. The port has one window (or the Vita screen); its size is
+** set by the platform startup code through ww_set_window_size. */
+void ww_set_window_size(int width, int height);
+void ww_get_window_size(int *width, int *height);
+static inline BOOL GetWindowRect(HWND hwnd, RECT *rect)
+{
+	(void)hwnd;
+	int w, h;
+	ww_get_window_size(&w, &h);
+	rect->left = 0; rect->top = 0; rect->right = w; rect->bottom = h;
+	return TRUE;
+}
+#define GetClientRect GetWindowRect
+
+/* Window styles and placement. The platform layer owns the one window, so
+** the engine's Win32 window tweaks become no-ops. GetWindowLong reports a
+** plain top-level window. */
+#define GWL_STYLE        (-16)
+#define GWL_EXSTYLE      (-20)
+#define WS_CHILD         0x40000000L
+#define WS_VISIBLE       0x10000000L
+#define WS_DISABLED      0x08000000L
+#define WS_CLIPCHILDREN  0x02000000L
+#define WS_CAPTION       0x00C00000L
+#define WS_BORDER        0x00800000L
+#define WS_SYSMENU       0x00080000L
+#define WS_GROUP         0x00020000L
+#define WS_MINIMIZEBOX   0x00020000L
+#define WS_POPUP         0x80000000L
+#define HWND_TOP         ((HWND)0)
+#define HWND_TOPMOST     ((HWND)-1)
+#define SWP_NOMOVE       0x0002
+#define SWP_NOZORDER     0x0004
+#define SWP_SHOWWINDOW   0x0040
+#define SWP_NOCOPYBITS   0x0100
+#define SM_CXSCREEN      0
+#define SM_CYSCREEN      1
+#define SW_SHOW          5
+#define SW_MINIMIZE      6
+#define SW_RESTORE       9
+static inline LONG GetWindowLong(HWND hwnd, int index) { (void)hwnd; (void)index; return 0; }
+static inline LONG SetWindowLong(HWND hwnd, int index, LONG value) { (void)hwnd; (void)index; (void)value; return 0; }
+static inline BOOL SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags)
+{
+	(void)hwnd; (void)after; (void)x; (void)y; (void)flags;
+	ww_set_window_size(cx, cy);
+	return TRUE;
+}
+static inline BOOL AdjustWindowRect(RECT *rect, DWORD style, BOOL menu) { (void)rect; (void)style; (void)menu; return TRUE; }
+static inline BOOL ShowWindow(HWND hwnd, int cmd) { (void)hwnd; (void)cmd; return TRUE; }
+static inline int GetSystemMetrics(int index)
+{
+	int w, h;
+	ww_get_window_size(&w, &h);
+	return index == SM_CYSCREEN ? h : w;
+}
 
 /* --------------------------------------------------------------------------
 ** Win32 critical sections on top of recursive POSIX mutexes.
@@ -382,6 +491,13 @@ BOOL  SetCurrentDirectory(const char *path);
 #define TRUNCATE_EXISTING 5
 HANDLE CreateFile(const char *path, DWORD access, DWORD share, void *security, DWORD creation, DWORD flags, HANDLE template_file);
 BOOL   CloseHandle(HANDLE handle);
+BOOL   ReadFile(HANDLE handle, void *buffer, DWORD count, DWORD *read, void *overlapped);
+BOOL   WriteFile(HANDLE handle, const void *buffer, DWORD count, DWORD *written, void *overlapped);
+DWORD  GetFileSize(HANDLE handle, DWORD *high);
+#define FILE_BEGIN   0
+#define FILE_CURRENT 1
+#define FILE_END     2
+DWORD  SetFilePointer(HANDLE handle, LONG distance, LONG *distance_high, DWORD method);
 #define CreateFileA CreateFile
 
 /* FindFirstFile / FindNextFile over a directory with a '*' / '?' pattern. */
