@@ -88,7 +88,7 @@
 #include "trackedvehicle.h"
 #include "dx8rendererdebugger.h"
 #include "FastAllocator.h"
-#include <WWOnline\WOLSession.h>
+#include <WWOnline/WOLSession.h>
 #include "ConsoleMode.h"
 
 //#include "dlgmpingamechat.h"

@@ -37,13 +37,13 @@
 #include "WOLBuddyMgr.h"
 #include "mpsettingsmgr.h"
 #include "DlgWOLWait.h"
-#include <WWOnline\WOLSession.h>
-#include <WWOnline\WOLServer.h>
-#include <WWOnline\WOLChannel.h>
-#include <WWOnline\WOLProduct.h>
+#include <WWOnline/WOLSession.h>
+#include <WWOnline/WOLServer.h>
+#include <WWOnline/WOLChannel.h>
+#include <WWOnline/WOLProduct.h>
 #include "string_ids.h"
-#include <WWTranslateDB\TranslateDB.h>
-#include <WWDebug\WWDebug.h>
+#include <wwtranslatedb/translatedb.h>
+#include <wwdebug/wwdebug.h>
 
 using namespace WWOnline;
 

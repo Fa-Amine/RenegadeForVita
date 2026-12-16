@@ -36,7 +36,7 @@
 
 #include "DlgMessageBox.h"
 #include "resource.h"
-#include <WWTranslateDB\TranslateDB.h>
+#include <wwtranslatedb/translatedb.h>
 #include "wwdebug.h"
 
 //

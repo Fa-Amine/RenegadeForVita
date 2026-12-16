@@ -38,7 +38,9 @@ and build) under `~` is fastest.
 | `wwdebug`, `wwlib`, `WWMath`, `wwsaveload` | Compile and link on Linux; covered by `tests/core_smoke_test.cpp` |
 | `wwbitpack`, `wwutil`, `wwtranslatedb`, `wwnet` | Compile on Linux (network code uses BSD sockets; Westwood Online left out) |
 | `ww3d2`, `wwphys`, `WWAudio`, `wwui` | Build and link on Linux. Graphics run on a stand-in Direct3D 8 that keeps textures and settings in memory but draws nothing (`Code/Platform/src/d3d8_device.cpp`); sound runs on a silent stand-in for Miles (`mss_null.cpp`). `tests/engine_link_test.cpp` starts the renderer, draws an empty frame and shuts down |
-| `Combat`, `Scripts`, `Commando` | Not ported yet |
+| `Combat` | Builds on Linux (game logic). Input comes from `Code/Platform`'s event queue through `Combat/directinput_port.cpp` |
+| `Scripts` | Builds on Linux and is linked into the game; it registers itself as `SCRIPTS.DLL` so the game's `LoadLibrary` calls find it |
+| `Commando` | Not ported yet (main program, menus, multiplayer setup). Westwood Online, GameSpy and Bink video are missing from the source release and will be left out or replaced |
 
 ## Notes for contributors
 

@@ -46,13 +46,13 @@
 #include "WOLJoinGame.h"
 #include "WOLGameInfo.h"
 #include "ConsoleMode.h"
-#include <WWOnline\WOLChannel.h>
-#include <WWOnline\WOLProduct.h>
-#include <WWLib\Registry.h>
+#include <WWOnline/WOLChannel.h>
+#include <WWOnline/WOLProduct.h>
+#include <wwlib/registry.h>
 
 #include "string_ids.h"
-#include <WWTranslateDB\TranslateDB.h>
-#include <WWDebug\WWDebug.h>
+#include <wwtranslatedb/translatedb.h>
+#include <wwdebug/wwdebug.h>
 
 using namespace WWOnline;
 

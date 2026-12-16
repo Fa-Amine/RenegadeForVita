@@ -53,7 +53,7 @@
 #include "vehicle.h"
 #include "resource.h"
 #include "wolgmode.h"
-#include <WWOnline\WOLUser.h>
+#include <WWOnline/WOLUser.h>
 #include "translatedb.h"
 #include "string_ids.h"
 #include "mousemgr.h"
