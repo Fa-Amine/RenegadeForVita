@@ -42,6 +42,9 @@
 #include	"always.h"
 #include	"vector.h"
 #include	"win.h"
+#ifndef _MSC_VER
+#include	"ww_window.h"
+#endif
 
 
 /*
@@ -97,6 +100,14 @@ bool (*Message_Intercept_Handler)(MSG &msg) = NULL;
 void Windows_Message_Handler(void)
 {
 	MSG msg;
+
+#ifndef _MSC_VER
+	/*
+	**	Port: there is no Windows message queue. Window, keyboard and mouse
+	**	events come from the platform window (SDL on Linux) instead.
+	*/
+	ww_window_pump_events();
+#endif
 
 	/*
 	**	Process windows messages until the message queue is exhuasted.

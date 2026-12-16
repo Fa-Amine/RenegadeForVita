@@ -20,6 +20,7 @@
 #include "wwmemlog.h"
 #include "Except.h"
 #include "win.h"
+#include "ww_window.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,6 +28,7 @@
 #include <sys/stat.h>
 
 extern "C" int ww_link_scripts(void);
+extern "C" int ww_register_dialog_resources(void);
 
 static bool Has_Game_Data(const char *folder)
 {
@@ -46,22 +48,30 @@ static void Print_Usage(void)
 	printf("Usage: renegade [--data <folder>] [game options]\n"
 		"  --data <folder>  folder holding your Renegade install (with data/always.dat)\n"
 		"  --version        print the build and exit\n"
+		"  --windowed       open a window instead of going full screen (default)\n"
+		"  --fullscreen     fill the screen\n"
 		"The data folder can also be set with the RENEGADE_DATA environment variable.\n");
 }
 
 int main(int argc, char **argv)
 {
 	const char *data_folder = getenv("RENEGADE_DATA");
+	bool fullscreen = false;
 	char command_line[2048] = "";
 
 	for (int i = 1; i < argc; i++) {
 		if (strcmp(argv[i], "--data") == 0 && i + 1 < argc) {
 			data_folder = argv[++i];
+		} else if (strcmp(argv[i], "--fullscreen") == 0) {
+			fullscreen = true;
+		} else if (strcmp(argv[i], "--windowed") == 0) {
+			fullscreen = false;
 		} else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
 			Print_Usage();
 			return 0;
 		} else if (strcmp(argv[i], "--version") == 0) {
-			printf("Renegade for Vita (Linux debug build), %d mission scripts linked\n", ww_link_scripts());
+			printf("Renegade for Vita (Linux debug build), %d mission scripts linked, %d menu dialogs\n",
+				ww_link_scripts(), ww_register_dialog_resources());
 			return 0;
 		} else {
 			/* Everything else is passed on as the Windows-style command line. */
@@ -86,13 +96,20 @@ int main(int argc, char **argv)
 	/* Same start-up order as WinMain and Start_Application. */
 	WWMemoryLogClass::Init();
 	ww_link_scripts();
+	ww_register_dialog_resources(); /* menus from chat.rc */
 	ProgramInstance = (HINSTANCE)(intptr_t)1;
 	if (!cUserOptions::Parse_Command_Line(command_line)) {
 		return 0;
+	}
+	/* The window replaces Create_Main_Window. 960x544 is the Vita's screen. */
+	ww_window_set_quit_handler(&Stop_Main_Loop);
+	if (!ww_window_open("Renegade", 960, 544, fullscreen)) {
+		printf("Renegade: running without a window (no SDL or no display).\n");
 	}
 	Get_Main_Thread_ID(); /* records this thread as the main one */
 	Register_Thread_ID(GetCurrentThreadId(), (char *)"Main Thread", true);
 	int exit_code = Game_Main_Loop();
 	Unregister_Thread_ID(GetCurrentThreadId(), (char *)"Main Thread");
+	ww_window_close();
 	return exit_code;
 }
