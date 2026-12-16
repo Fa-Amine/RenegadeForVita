@@ -707,10 +707,10 @@ BuildingGameObj::Set_Normalized_Health (float health)
 
 	WWDEBUG_SAY(("Building State Set:\r\n"));
 	WWDEBUG_SAY(("  prefix = %s mesh count = %d aggregate count = %d light count = %d\r\n",
-		Get_Definition().MeshPrefix,
-		InteriorMeshes.Count() + ExteriorMeshes.Count(),
-		Aggregates.Count(),
-		PowerOnLights.Count() + PowerOffLights.Count()));
+		WWVA(Get_Definition().MeshPrefix),
+		WWVA(InteriorMeshes.Count() + ExteriorMeshes.Count()),
+		WWVA(Aggregates.Count()),
+		WWVA(PowerOnLights.Count() + PowerOffLights.Count())));
 }
 
 

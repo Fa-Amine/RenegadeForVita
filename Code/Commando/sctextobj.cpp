@@ -286,13 +286,13 @@ cScTextObj::Act(void)
 			if (Type == TEXT_MESSAGE_PRIVATE)
 			{
 				formatted_text.Format(L"%s (%s %s): ",
-					sender_name,
-					TRANSLATION(IDS_MP_TO),
-					recipient_name);
+					WWVA(sender_name),
+					WWVA(TRANSLATION(IDS_MP_TO)),
+					WWVA(recipient_name));
 			}
 			else
 			{
-				formatted_text.Format(L"%s: ", sender_name);
+				formatted_text.Format(L"%s: ", WWVA(sender_name));
 			}
 
 			//
@@ -323,7 +323,7 @@ cScTextObj::Act(void)
 				DlgMsgBox::DoDialog(TRANSLATE(IDS_MENU_ADMIN_MESSAGE), Text);
 			} else {
 				WideStringClass message;
-				message.Format(L"%s\n", Text);
+				message.Format(L"%s\n", WWVA(Text));
 				formatted_text += message;
 				if (CombatManager::Get_Message_Window() != NULL) {
 					CombatManager::Get_Message_Window()->Add_Message(formatted_text, text_color);

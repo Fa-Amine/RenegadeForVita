@@ -1555,7 +1555,7 @@ void	ConsoleGameModeClass::End_Profile_Log()
 	WWDEBUG_SAY(("\n\n"));
 	node=profile_log_head;
 	while (node) {
-		WWDEBUG_SAY(("%s\n",node->Get_String()));
+		WWDEBUG_SAY(("%s\n",WWVA(node->Get_String())));
 		node=node->Succ();
 	}
 

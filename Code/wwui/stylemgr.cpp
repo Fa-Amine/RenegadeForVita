@@ -190,6 +190,16 @@ StyleMgrClass::Initialize_From_INI (const char *filename)
 		_TheFileFactory->Return_File (file_obj);
 	}
 
+	if (ini_file == NULL) {
+		//
+		// port: without the INI every font stayed NULL (Shutdown above freed
+		// them) and the first menu crashed. Fall back to the built-in styles.
+		//
+		WWDEBUG_SAY (("StyleMgrClass: %s not found, using built-in styles\n", filename));
+		Initialize ();
+		return ;
+	}
+
 	if (ini_file != NULL) {
 
 		const char *FONT_FILE_SECTION	= "Font File List";

@@ -81,6 +81,15 @@ private:
 bool
 CDVerifyClass::Get_CD_Path (StringClass &drive_path)
 {
+#ifndef _MSC_VER
+	//
+	// port: there is no game CD. The player's data folder (the current
+	// folder, see port_main.cpp) stands in for it, so movies and other
+	// "CD only" files are looked up there and the insert-CD box never shows.
+	//
+	drive_path = ".\\";
+	return true;
+#endif
 	bool retval = false;
 
 	char buffer[1024] = { 0 };

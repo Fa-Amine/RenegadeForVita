@@ -111,10 +111,10 @@ cDonateEvent::Act(void)
 		WideStringClass text;
 
 		text.Format(L"%s (%d %s, %s).", 
-			TRANSLATE(IDS_MP_DONATION_RECEIVED),
-			Amount, 
-			TRANSLATE(IDS_MP_MONEY),
-			p_donor->Get_Name());
+			WWVA(TRANSLATE(IDS_MP_DONATION_RECEIVED)),
+			WWVA(Amount), 
+			WWVA(TRANSLATE(IDS_MP_MONEY)),
+			WWVA(p_donor->Get_Name()));
 
 		cScTextObj * p_message = new cScTextObj;
 		p_message->Init(text, TEXT_MESSAGE_PRIVATE, false, HOST_TEXT_SENDER, 

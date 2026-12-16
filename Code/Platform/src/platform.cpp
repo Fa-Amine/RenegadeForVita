@@ -163,6 +163,18 @@ static const char *ww_path_for_write(const char *path, char *buf, size_t size)
 	return buf;
 }
 
+extern "C" void ww_make_parent_dirs(const char *path)
+{
+	char buf[1024];
+	ww_path_for_write(path, buf, sizeof(buf));
+	for (char *p = buf + 1; *p; ++p) {
+		if (*p != '/') continue;
+		*p = 0;
+		mkdir(buf, 0755); /* fails harmlessly when it already exists */
+		*p = '/';
+	}
+}
+
 extern "C" {
 
 BOOL DeleteFile(const char *path)
@@ -765,4 +777,33 @@ unsigned long Get_Main_Thread_ID(void)
 {
 	if (ww_main_thread_id == 0) ww_main_thread_id = (unsigned long)(uintptr_t)pthread_self();
 	return ww_main_thread_id;
+}
+
+/* ---- Debugger break (see wwplatform.h) ---- */
+#include <signal.h>
+
+static bool Debugger_Attached(void)
+{
+	FILE *f = fopen("/proc/self/status", "r");
+	if (!f) return false;
+	char line[256];
+	bool attached = false;
+	while (fgets(line, sizeof(line), f)) {
+		if (strncmp(line, "TracerPid:", 10) == 0) {
+			attached = atoi(line + 10) != 0;
+			break;
+		}
+	}
+	fclose(f);
+	return attached;
+}
+
+extern "C" void ww_debug_break(void)
+{
+	const char *force = getenv("RENEGADE_BREAK_ON_ASSERT");
+	if (Debugger_Attached() || (force && force[0] == '1')) {
+		raise(SIGTRAP);
+	} else {
+		fprintf(stderr, "Renegade: debug break skipped (no debugger attached), carrying on.\n");
+	}
 }

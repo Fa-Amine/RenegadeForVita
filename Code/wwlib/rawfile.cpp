@@ -66,6 +66,7 @@
 #ifdef _UNIX
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <utime.h>
 #endif
 
 
@@ -421,7 +422,7 @@ int RawFileClass::Open(int rights)
 
 			case READ:
 				#ifdef _UNIX
-					Handle = fopen(Filename, "r");
+					Handle = fopen(Filename, "rb");
 				#else
 					Handle = CreateFileA(Filename, GENERIC_READ, FILE_SHARE_READ,
 												NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -430,7 +431,8 @@ int RawFileClass::Open(int rights)
 
 			case WRITE:
 				#ifdef _UNIX
-					Handle = fopen(Filename, "w");
+					ww_make_parent_dirs(Filename);	// port: Windows installs ship these folders
+					Handle = fopen(Filename, "wb");
 				#else
 					Handle = CreateFileA(Filename, GENERIC_WRITE, 0,
 												NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -439,7 +441,10 @@ int RawFileClass::Open(int rights)
 
 			case READ|WRITE:
 				#ifdef _UNIX
-					Handle = fopen(Filename, "w");
+					// port: keep the contents, like OPEN_ALWAYS ("w" emptied the file)
+					ww_make_parent_dirs(Filename);
+					Handle = fopen(Filename, "r+b");
+					if (Handle == NULL) Handle = fopen(Filename, "w+b");
 				#else
 					// SKB 5/13/99 use OPEN_ALWAYS instead of CREATE_ALWAYS so that files
 					//					does not get destroyed.
@@ -1058,8 +1063,11 @@ unsigned long RawFileClass::Get_Date_Time(void)
 bool RawFileClass::Set_Date_Time(unsigned long datetime)
 {
 #ifdef _UNIX
-	assert(0);
-	return(false);
+	// port: same format Get_Date_Time returns on Unix (seconds since 1970).
+	struct utimbuf times;
+	times.actime = (time_t)datetime;
+	times.modtime = (time_t)datetime;
+	return(utime(Filename, &times) == 0);
 #else
 	if (RawFileClass::Is_Open()) {
 		BY_HANDLE_FILE_INFORMATION info;
@@ -1147,10 +1155,14 @@ int RawFileClass::Raw_Seek(int pos, int dir)
 	*/
 	if (!Is_Open()) {
 		Error(EBADF, false, Filename);
+#ifdef _UNIX
+		return(0);	// port: Error() does nothing here, and fseek(NULL) crashes
+#endif
 	}
 
    #ifdef _UNIX
-      pos=fseek(Handle, pos, dir);
+      // port: return the new position like SetFilePointer, not fseek's 0
+      pos = (fseek(Handle, pos, dir) == 0) ? (int)ftell(Handle) : (int)0xFFFFFFFF;
    #else
 		switch (dir) {
 			case SEEK_SET:

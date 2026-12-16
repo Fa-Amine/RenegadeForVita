@@ -109,13 +109,13 @@ cWinEvent::Act(void)
 	WideStringClass champ_text;
 	champ_text.Format(
 		L"%s %s",
-		The_Game()->Get_Team_Word(),
-		cTeamManager::Get_Team_Name(Winner));
+		WWVA(The_Game()->Get_Team_Word()),
+		WWVA(cTeamManager::Get_Team_Name(Winner)));
 
 	win_text.Format(
 		L"%s %s",
-		champ_text,
-		TRANSLATION(IDS_MP_WIN_FORMATTING));
+		WWVA(champ_text),
+		WWVA(TRANSLATION(IDS_MP_WIN_FORMATTING)));
 
 	/*
 	} else {

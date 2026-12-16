@@ -797,5 +797,9 @@ WideStringClass::Convert_To (StringClass &string) const
 	return (string.Copy_Wide (m_Buffer));
 }
 
+//	WWVA for wide strings (see wwstring.h)
+inline const WCHAR *WWVA (WideStringClass &value)					{ return value; }
+inline const WCHAR *WWVA (const WideStringClass &value)			{ return value; }
+
 #endif //__WIDESTRING_H
 

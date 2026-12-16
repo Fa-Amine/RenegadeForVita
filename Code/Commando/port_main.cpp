@@ -26,9 +26,45 @@
 #include <string.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include <signal.h>
+#include <execinfo.h>
+#include <pthread.h>
 
 extern "C" int ww_link_scripts(void);
 extern "C" int ww_register_dialog_resources(void);
+
+/* On a crash, print where it happened before the program dies, so a log
+** from a tester is enough to find the bug. Turn addresses into source lines
+** with: addr2line -f -C -e renegade <address> */
+static void Crash_Handler(int sig)
+{
+	void *frames[48];
+	int count = backtrace(frames, 48);
+	fprintf(stderr, "\nRenegade: crashed with signal %d (%s). Call stack:\n", sig, strsignal(sig));
+	backtrace_symbols_fd(frames, count, 2);
+	signal(sig, SIG_DFL);
+	raise(sig);
+}
+
+static void Install_Crash_Handler(void)
+{
+	signal(SIGSEGV, Crash_Handler);
+	signal(SIGBUS, Crash_Handler);
+	signal(SIGFPE, Crash_Handler);
+	signal(SIGILL, Crash_Handler);
+	signal(SIGABRT, Crash_Handler);
+	signal(SIGTRAP, Crash_Handler);
+}
+
+/* --quit-after <seconds>: ends the main loop after a while, for automatic
+** start-up tests. */
+static void *Quit_Timer(void *arg)
+{
+	sleep((unsigned)(intptr_t)arg);
+	fprintf(stderr, "Renegade: --quit-after time reached, stopping.\n");
+	Stop_Main_Loop(0);
+	return 0;
+}
 
 static bool Has_Game_Data(const char *folder)
 {
@@ -50,6 +86,7 @@ static void Print_Usage(void)
 		"  --version        print the build and exit\n"
 		"  --windowed       open a window instead of going full screen (default)\n"
 		"  --fullscreen     fill the screen\n"
+		"  --quit-after <s> stop after this many seconds (for automatic tests)\n"
 		"The data folder can also be set with the RENEGADE_DATA environment variable.\n");
 }
 
@@ -57,11 +94,14 @@ int main(int argc, char **argv)
 {
 	const char *data_folder = getenv("RENEGADE_DATA");
 	bool fullscreen = false;
+	int quit_after = 0;
 	char command_line[2048] = "";
 
 	for (int i = 1; i < argc; i++) {
 		if (strcmp(argv[i], "--data") == 0 && i + 1 < argc) {
 			data_folder = argv[++i];
+		} else if (strcmp(argv[i], "--quit-after") == 0 && i + 1 < argc) {
+			quit_after = atoi(argv[++i]);
 		} else if (strcmp(argv[i], "--fullscreen") == 0) {
 			fullscreen = true;
 		} else if (strcmp(argv[i], "--windowed") == 0) {
@@ -91,6 +131,13 @@ int main(int argc, char **argv)
 	if (chdir(data_folder) != 0) {
 		fprintf(stderr, "Renegade: cannot enter '%s'.\n", data_folder);
 		return 2;
+	}
+
+	Install_Crash_Handler();
+	if (quit_after > 0) {
+		pthread_t timer;
+		pthread_create(&timer, NULL, Quit_Timer, (void *)(intptr_t)quit_after);
+		pthread_detach(timer);
 	}
 
 	/* Same start-up order as WinMain and Start_Application. */

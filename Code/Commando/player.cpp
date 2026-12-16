@@ -242,8 +242,8 @@ void cPlayer::On_Create(void)
 					WideStringClass widestring;
 					widestring.Format(
 						L"%s, %s.\n",
-						TRANSLATION(IDS_MP_WELCOME_RENEGADE),
-						Name);
+						WWVA(TRANSLATION(IDS_MP_WELCOME_RENEGADE)),
+						WWVA(Name));
 					//
 					//	Display the message...
 					//
@@ -258,16 +258,16 @@ void cPlayer::On_Create(void)
 					if (The_Game()->IsTeamChangingAllowed.Is_True()) {
 						widestring.Format(
 							L"%s, %s.\n",
-							TRANSLATION(IDS_MP_WELCOME_RENEGADE),
-							Name);
+							WWVA(TRANSLATION(IDS_MP_WELCOME_RENEGADE)),
+							WWVA(Name));
 					} else {
 						widestring.Format(
 							L"%s, %s, %s %s %s.\n",
-							TRANSLATION(IDS_MP_WELCOME_RENEGADE),
-							Name,
-							TRANSLATION(IDS_MP_TO),
-							The_Game()->Get_Team_Word(),
-							cTeamManager::Get_Team_Name(PlayerType));
+							WWVA(TRANSLATION(IDS_MP_WELCOME_RENEGADE)),
+							WWVA(Name),
+							WWVA(TRANSLATION(IDS_MP_TO)),
+							WWVA(The_Game()->Get_Team_Word()),
+							WWVA(cTeamManager::Get_Team_Name(PlayerType)));
 					}
 
 					//
@@ -290,8 +290,8 @@ void cPlayer::On_Create(void)
 					WideStringClass widestring;
 					widestring.Format(
 						L"%s %s\n",
-						Name,
-						TRANSLATION(IDS_MP_RENEGADE_JOINS));
+						WWVA(Name),
+						WWVA(TRANSLATION(IDS_MP_RENEGADE_JOINS)));
 
 					//
 					//	Display the message...
@@ -307,15 +307,15 @@ void cPlayer::On_Create(void)
 					if (The_Game()->IsTeamChangingAllowed.Is_True()) {
 						widestring.Format(
 							L"%s %s\n",
-							Name,
-							TRANSLATION(IDS_MP_RENEGADE_JOINS));
+							WWVA(Name),
+							WWVA(TRANSLATION(IDS_MP_RENEGADE_JOINS)));
 					} else {
 						widestring.Format(
 							L"%s %s %s %s\n",
-							Name,
-							TRANSLATION(IDS_MP_TEAMPLAYER_JOINS),
-							The_Game()->Get_Team_Word(),
-							cTeamManager::Get_Team_Name(PlayerType));
+							WWVA(Name),
+							WWVA(TRANSLATION(IDS_MP_TEAMPLAYER_JOINS)),
+							WWVA(The_Game()->Get_Team_Word()),
+							WWVA(cTeamManager::Get_Team_Name(PlayerType)));
 					}
 
 					//
@@ -344,7 +344,7 @@ void cPlayer::On_Destroy(void)
 		WideStringClass message;
 		message.Format(
 			L"%s %s\n",
-			Name, TRANSLATION(IDS_MP_PLAYER_LEFT_GAME));
+			WWVA(Name), WWVA(TRANSLATION(IDS_MP_PLAYER_LEFT_GAME)));
 
 		//
 		//	Display the message...
@@ -480,9 +480,9 @@ void cPlayer::Get_Player_String(int rank, WideStringClass & string, bool force_v
 	}
 	*/
 	if (cGameSpyAdmin::Is_Gamespy_Game()) {
-		substring.Format(L"%-34s", Name);
+		substring.Format(L"%-34s", WWVA(Name));
 	} else {
-		substring.Format(L"%-9s", Name);
+		substring.Format(L"%-9s", WWVA(Name));
 	}
 	if (IsActive.Is_True()) {
 		substring += L"  ";
@@ -625,7 +625,7 @@ void cPlayer::Get_Player_String(int rank, WideStringClass & string, bool force_v
 		cDevOptions::ShowGameSpyAuthState.Is_True()) {
 		WideStringClass wide_string;
 		wide_string.Convert_From(cGameSpyAuthMgr::Describe_Auth_State(GameSpyAuthState));
-      substring.Format(L"%-12s", wide_string);
+      substring.Format(L"%-12s", WWVA(wide_string));
       string += substring;
    }
 
@@ -635,7 +635,7 @@ void cPlayer::Get_Player_String(int rank, WideStringClass & string, bool force_v
 	if (cNetwork::I_Am_Server() && cDevOptions::ShowIpAddresses.Is_True()) {
 		WideStringClass wide_ip;
 		wide_ip.Convert_From(cNetUtil::Address_To_String(IpAddress));
-		substring.Format(L"%-30s", wide_ip);
+		substring.Format(L"%-30s", WWVA(wide_ip));
       string += substring;
 	}
 #endif // WWDEBUG
