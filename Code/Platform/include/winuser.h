@@ -173,6 +173,8 @@ SHORT GetKeyState(int vk);
 #define MAKELANGID(p, s)  ((((WORD)(s)) << 10) | (WORD)(p))
 #define PRIMARYLANGID(l)  ((WORD)(l) & 0x3ff)
 #define SUBLANGID(l)      ((WORD)(l) >> 10)
+#define SORT_DEFAULT      0x0
+#define MAKELCID(lang, sort) ((DWORD)((((DWORD)(WORD)(sort)) << 16) | (DWORD)(WORD)(lang)))
 #define LOCALE_SYSTEM_DEFAULT 0x0800
 #define LOCALE_USER_DEFAULT   0x0400
 #define LOCALE_IDEFAULTANSICODEPAGE 0x1004
@@ -187,5 +189,69 @@ int GetLocaleInfo(DWORD locale, DWORD type, char *data, int size);
 ** up from the game data folder. */
 int  AddFontResource(const char *path);
 BOOL RemoveFontResource(const char *path);
+
+
+/* Dialog template style flag: a font description follows the header. */
+#define DS_SETFONT 0x40L
+
+/* Whole-keyboard snapshot: 256 bytes, high bit set for keys held down. */
+static inline BOOL GetKeyboardState(BYTE *state)
+{
+	if (!state) return FALSE;
+	for (int vk = 0; vk < 256; ++vk) state[vk] = (GetAsyncKeyState(vk) & 0x8000) ? 0x80 : 0;
+	return TRUE;
+}
+
+/* OS version. The port reports Windows XP (NT 5.1), so version checks take
+** their modern path. */
+#define VER_PLATFORM_WIN32s        0
+#define VER_PLATFORM_WIN32_WINDOWS 1
+#define VER_PLATFORM_WIN32_NT      2
+typedef struct {
+	DWORD dwOSVersionInfoSize;
+	DWORD dwMajorVersion;
+	DWORD dwMinorVersion;
+	DWORD dwBuildNumber;
+	DWORD dwPlatformId;
+	char  szCSDVersion[128];
+} OSVERSIONINFO, *LPOSVERSIONINFO;
+static inline BOOL GetVersionEx(OSVERSIONINFO *info)
+{
+	if (!info) return FALSE;
+	info->dwMajorVersion = 5;
+	info->dwMinorVersion = 1;
+	info->dwBuildNumber = 2600;
+	info->dwPlatformId = VER_PLATFORM_WIN32_NT;
+	info->szCSDVersion[0] = 0;
+	return TRUE;
+}
+
+
+/* No window procedure chain on these platforms: unhandled messages stop here. */
+static inline LRESULT DefWindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
+{
+	(void)hwnd; (void)msg; (void)wparam; (void)lparam;
+	return 0;
+}
+
+
+/* Message queue. The port delivers input straight to the engine, so there is
+** never a queued message to peek at. */
+typedef struct tagPOINT_MSG { LONG x, y; } WW_MSG_POINT;
+typedef struct tagMSG {
+	HWND   hwnd;
+	UINT   message;
+	WPARAM wParam;
+	LPARAM lParam;
+	DWORD  time;
+	WW_MSG_POINT pt;
+} MSG, *LPMSG;
+#define PM_NOREMOVE 0x0000
+#define PM_REMOVE   0x0001
+static inline BOOL PeekMessage(MSG *msg, HWND hwnd, UINT first, UINT last, UINT remove)
+{
+	(void)msg; (void)hwnd; (void)first; (void)last; (void)remove;
+	return FALSE;
+}
 
 #endif

@@ -36,7 +36,9 @@ and build) under `~` is fastest.
 |---|---|
 | `Code/Platform` | New Win32 compatibility layer: types, timers, threads, wide strings, files that ignore case, `FindFirstFile`, and a registry stored in `registry.ini` |
 | `wwdebug`, `wwlib`, `WWMath`, `wwsaveload` | Compile and link on Linux; covered by `tests/core_smoke_test.cpp` |
-| Everything else | Not ported yet |
+| `wwbitpack`, `wwutil`, `wwtranslatedb`, `wwnet` | Compile on Linux (network code uses BSD sockets; Westwood Online left out) |
+| `ww3d2`, `wwphys`, `WWAudio`, `wwui` | Compile on Linux as libraries. Not linkable into a program yet: the stand-in Direct3D 8 device and Miles sound functions are declared but not implemented |
+| `Combat`, `Scripts`, `Commando` | Not ported yet |
 
 ## Notes for contributors
 

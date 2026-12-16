@@ -4,6 +4,7 @@
 ** Licensed under the GPL v3, like the rest of the source.
 */
 #include "wwplatform.h"
+#include "winuser.h"
 #include <time.h>
 
 static uint64_t ww_now_us(void)
@@ -436,3 +437,62 @@ DWORD SetFilePointer(HANDLE handle, LONG distance, LONG *distance_high, DWORD me
 HINSTANCE ProgramInstance = NULL;
 HWND      MainWindow = NULL;
 bool      GameInFocus = true;
+
+/* Keyboard and mouse state for GetAsyncKeyState, fed by the platform input code. */
+static volatile unsigned char ww_key_down[256];
+
+void ww_set_async_key_state(int vk, bool down)
+{
+	if (vk >= 0 && vk < 256) ww_key_down[vk] = down ? 1 : 0;
+}
+
+SHORT GetAsyncKeyState(int vk)
+{
+	return (vk >= 0 && vk < 256 && ww_key_down[vk]) ? (SHORT)0x8000 : 0;
+}
+
+SHORT GetKeyState(int vk)
+{
+	return GetAsyncKeyState(vk);
+}
+
+int CompareStringW(DWORD locale, DWORD flags, const wchar_t *a, int a_len, const wchar_t *b, int b_len)
+{
+	(void)locale;
+	if (a_len < 0) a_len = (int)ww_wcslen(a);
+	if (b_len < 0) b_len = (int)ww_wcslen(b);
+	int n = a_len < b_len ? a_len : b_len;
+	for (int i = 0; i < n; ++i) {
+		unsigned ca = (unsigned short)a[i], cb = (unsigned short)b[i];
+		if (flags & NORM_IGNORECASE) {
+			if (ca < 128) ca = (unsigned)tolower((int)ca);
+			if (cb < 128) cb = (unsigned)tolower((int)cb);
+		}
+		if (ca != cb) return ca < cb ? CSTR_LESS_THAN : CSTR_GREATER_THAN;
+	}
+	if (a_len == b_len) return CSTR_EQUAL;
+	return a_len < b_len ? CSTR_LESS_THAN : CSTR_GREATER_THAN;
+}
+
+int GetLocaleInfo(DWORD locale, DWORD type, char *data, int size)
+{
+	(void)locale;
+	const char *value = (type == LOCALE_IDEFAULTANSICODEPAGE) ? "1252" : "";
+	int needed = (int)strlen(value) + 1;
+	if (size == 0) return needed;
+	if (!data || size < needed) return 0;
+	memcpy(data, value, (size_t)needed);
+	return needed;
+}
+
+int AddFontResource(const char *path)
+{
+	(void)path; /* WWFont loads fonts from the game data folder by name. */
+	return 1;
+}
+
+BOOL RemoveFontResource(const char *path)
+{
+	(void)path;
+	return TRUE;
+}

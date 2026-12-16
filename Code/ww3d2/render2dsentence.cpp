@@ -36,7 +36,7 @@
 
 #include "render2dsentence.h"
 #if !defined(_WIN32)
-#include "wwfont.h"
+#include "ww_platform_font.h"  // port: font rasterizer (Code/Platform)
 #endif
 #include "surfaceclass.h"
 #include "texture.h"
