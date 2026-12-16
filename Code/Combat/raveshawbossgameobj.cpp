@@ -78,6 +78,9 @@
 #include "damageablestaticphys.h"
 #include "boxrobj.h"
 
+// Port: class named by ADD_STATE_TO_MACHINE (statemachine.h).
+#define STATE_OWNER RaveshawBossGameObjClass
+
 
 DECLARE_FORCE_LINK (RaveshawBoss)
 

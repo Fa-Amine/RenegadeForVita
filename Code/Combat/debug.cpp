@@ -469,7 +469,7 @@ void gsifree(void *ptr)
 }
 
 
-void * ::operator new (size_t size)
+void * operator new (size_t size)
 {
 	void* memory=NULL;
 #ifdef LOG_MEMORY
@@ -484,7 +484,7 @@ void * ::operator new (size_t size)
 	return memory;
 }
 
-void ::operator delete (void *ptr)
+void operator delete (void *ptr)
 {
 #ifdef LOG_MEMORY
 	#ifdef WWDEBUG
@@ -523,6 +523,9 @@ void ::operator delete (void *ptr)
 
 
 
+// Port: the memory-tracking operator new and stack walker below use the
+// Windows debug help library, so they are Windows-only.
+#ifdef _MSC_VER
 #include <imagehlp.h>
 
 
@@ -1021,3 +1024,4 @@ here:
 }
 
 #endif	//(0)
+#endif // _MSC_VER

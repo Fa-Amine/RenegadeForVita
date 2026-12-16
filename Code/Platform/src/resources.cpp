@@ -78,3 +78,66 @@ DWORD SizeofResource(HMODULE module, HRSRC resource)
 	(void)module;
 	return resource ? ((Resource *)resource)->size : 0;
 }
+
+/* ------------------------------------------------------------------------ */
+/* Statically linked "DLLs" (see winuser.h)                                  */
+/* ------------------------------------------------------------------------ */
+
+namespace {
+
+struct Library {
+	std::string name; /* upper case file name without folders */
+	const ww_library_export *exports;
+};
+
+std::vector<Library> &Libraries()
+{
+	static std::vector<Library> libraries;
+	return libraries;
+}
+
+std::string Library_Key(const char *path)
+{
+	const char *base = path;
+	for (const char *p = path; *p; ++p) if (*p == '/' || *p == '\\' || *p == ':') base = p + 1;
+	std::string s(base);
+	for (size_t i = 0; i < s.size(); ++i) s[i] = (char)toupper((unsigned char)s[i]);
+	if (s.find('.') == std::string::npos) s += ".DLL";
+	return s;
+}
+
+}
+
+void ww_register_library(const char *file_name, const ww_library_export *exports)
+{
+	Library lib;
+	lib.name = Library_Key(file_name);
+	lib.exports = exports;
+	Libraries().push_back(lib);
+}
+
+HMODULE LoadLibrary(const char *file_name)
+{
+	if (!file_name) return NULL;
+	std::string key = Library_Key(file_name);
+	std::vector<Library> &libs = Libraries();
+	for (size_t i = 0; i < libs.size(); ++i) {
+		if (libs[i].name == key) return (HMODULE)&libs[i];
+	}
+	return NULL;
+}
+
+FARPROC GetProcAddress(HMODULE module, const char *name)
+{
+	if (!module || !name) return NULL;
+	const Library *lib = (const Library *)module;
+	for (const ww_library_export *e = lib->exports; e && e->name; ++e) {
+		if (strcmp(e->name, name) == 0) return e->function;
+	}
+	return NULL;
+}
+
+BOOL FreeLibrary(HMODULE module)
+{
+	return module != NULL;
+}

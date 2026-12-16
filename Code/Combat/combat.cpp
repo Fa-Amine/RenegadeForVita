@@ -355,7 +355,12 @@ StringClass	_load_map_name;
 static class LoadThreadClass : public ThreadClass
 {
 public:
+	#ifdef _MSC_VER
 	LoadThreadClass(const char *thread_name = "Game loader thread") : ThreadClass(thread_name, &Exception_Handler) {}
+#else
+	// Port: no Windows structured exception handler on other platforms.
+	LoadThreadClass(const char *thread_name = "Game loader thread") : ThreadClass(thread_name, NULL) {}
+#endif
 
 	void Thread_Function() {
 

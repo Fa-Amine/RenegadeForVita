@@ -59,6 +59,7 @@
 #define far
 #define near
 #define __declspec(x)
+#define _declspec(x)
 #define __forceinline inline __attribute__((always_inline))
 
 /* --------------------------------------------------------------------------
@@ -491,6 +492,13 @@ BOOL  CreateDirectory(const char *path, void *security);
 BOOL  RemoveDirectory(const char *path);
 DWORD GetCurrentDirectory(DWORD size, char *buffer);
 BOOL  SetCurrentDirectory(const char *path);
+
+/* Calendar time (UTC from GetSystemTime, local from GetLocalTime). */
+typedef struct _SYSTEMTIME {
+	WORD wYear, wMonth, wDayOfWeek, wDay, wHour, wMinute, wSecond, wMilliseconds;
+} SYSTEMTIME, *LPSYSTEMTIME;
+void GetSystemTime(SYSTEMTIME *out);
+void GetLocalTime(SYSTEMTIME *out);
 
 /* Kernel handles. Each HANDLE points at a small tagged object (file, event,
 ** mutex or thread) so CloseHandle and WaitForSingleObject can tell them apart.

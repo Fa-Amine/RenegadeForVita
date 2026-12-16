@@ -17,8 +17,10 @@
 */
 
 #include <string.h>
+#include <ctype.h>
 #include <stdlib.h>
 #include <wwdebug.h>
+#include "always.h"
 #include "viseme.h"
 
 #define IS_VOWEL(x)			( x && (x=='a' || x=='e' || x=='i' || x=='o' || x=='u') )

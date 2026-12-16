@@ -1384,11 +1384,17 @@ unsigned long DataSafeClass<T>::Get_Type_Code(void)
 	*/
 	static unsigned long instruction_pointer;
 	instruction_pointer = 0;
+#ifdef _MSC_VER
 	__asm {
 here:
 		lea	eax,here
 		mov	[instruction_pointer],eax
 	};
+#else
+	// Port: the address of this function's own static is just as unique per
+	// expanded type as the code address the x86 version reads.
+	instruction_pointer = (unsigned long)(uintptr_t)&instruction_pointer;
+#endif
 
 	ds_assert(instruction_pointer != 0);
 
