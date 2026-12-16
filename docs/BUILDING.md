@@ -40,14 +40,15 @@ headers into `/opt/sdl2-i386`:
 ```sh
 sudo dpkg --add-architecture i386
 sudo apt update
-sudo apt install libsdl2-2.0-0:i386 python3
+sudo apt install libsdl2-2.0-0:i386 libgl1:i386 libgl1-mesa-dri:i386 python3
 cd /tmp && apt download libsdl2-dev:i386
 sudo dpkg -x libsdl2-dev_*_i386.deb /opt/sdl2-i386
 ```
 
 CMake looks in `/opt/sdl2-i386/usr` by default (change it with
 `-DSDL2_ROOT=...`). It prints `Game window: SDL2` when it finds SDL. If it
-doesn't, the game still builds, just without a window. On WSL, the window
+doesn't, the game still builds, just without a window. It also prints
+`Drawing: OpenGL` when it finds the 32-bit OpenGL library (`libgl1:i386`). On WSL, the window
 appears on the Windows desktop through WSLg (Windows 11, or Windows 10 with
 WSLg installed).
 
@@ -75,7 +76,8 @@ The `RENEGADE_DATA` environment variable works too. With no data,
 | `Scripts` | Builds on Linux and is linked into the game; it registers itself as `SCRIPTS.DLL` so the game's `LoadLibrary` calls find it |
 | `Commando` | Builds on Linux. `Commando/port_main.cpp` replaces `WINMAIN.CPP` and everything links into one program, `renegade`. It needs your own game files: run `renegade --data <your Renegade folder>` (the folder holding `data/always.dat`). Without them it says so and exits. No window yet |
 | Menus | The 111 menu dialogs in `Commando/chat.rc` are converted to C++ data at build time by `Code/Platform/scripts/rc_dialogs.py` and registered at start-up, so `FindResource(..., RT_DIALOG)` finds them. Checked by `tests/menu_resources_test.cpp` |
-| Window and input | SDL2 window (`Code/Platform/src/sdl_window.cpp`); keys and mouse become DirectInput codes in the game's input queue. Checked by `tests/window_input_test.cpp`. Nothing is drawn yet: graphics still go to the stand-in Direct3D 8 device |
+| Window and input | SDL2 window (`Code/Platform/src/sdl_window.cpp`); keys and mouse become DirectInput codes in the game's input queue. Checked by `tests/window_input_test.cpp` |
+| Drawing | `Code/Platform/src/d3d8_gl.cpp` redoes the engine's Direct3D 8 calls with OpenGL's fixed-function pipeline: matrices, lights, fog, blending, alpha test, stencil, texture stages and every texture format the engine uses (DXT decoded on the CPU). Checked by `tests/gl_draw_test.cpp`, which draws shapes and reads the pixels back |
 | `WWOnline`, `SControl`, `BinkMovie` | Build on Linux. Westwood Online stays switched off (its COM objects can never be created). GameSpy, CD-key checks, the IE web browser and Bink video are not in the source release, so `*_null.cpp` stand-ins make them do nothing; cutscenes are skipped for now |
 
 ## Notes for contributors

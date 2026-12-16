@@ -10,3 +10,5 @@ void ww_window_close(void) {}
 void ww_window_pump_events(void) {}
 void ww_window_set_quit_handler(void (*)(int)) {}
 bool ww_window_available(void) { return false; }
+bool ww_window_has_gl(void) { return false; }
+void ww_window_swap(void) {}

@@ -22,6 +22,7 @@
 #define STDMETHODCALLTYPE
 #endif
 #include "d3d8_base.inc"
+#include "d3d8_gl.h"
 
 /* ------------------------------------------------------------------------ */
 /* Pixel format sizes                                                        */
@@ -98,6 +99,7 @@ public:
 		m_pitch = Row_Pitch(f, m_desc.Width);
 		m_desc.Size = m_pitch * Row_Count(f, m_desc.Height);
 		m_bits.assign(m_desc.Size, 0);
+		m_version = 0;
 	}
 
 	/* A surface that belongs to a texture lives and dies with the texture. */
@@ -136,6 +138,7 @@ public:
 	HRESULT STDMETHODCALLTYPE LockRect(D3DLOCKED_RECT *locked, const RECT *rect, DWORD)
 	{
 		if (!locked) return D3DERR_INVALIDCALL;
+		++m_version; /* the engine may write; OpenGL re-uploads on the next draw */
 		BYTE *p = &m_bits[0];
 		if (rect) {
 			UINT x = (UINT)rect->left, y = (UINT)rect->top;
@@ -152,8 +155,10 @@ public:
 	BYTE *Bits() { return &m_bits[0]; }
 	UINT Pitch() const { return m_pitch; }
 	const D3DSURFACE_DESC &Desc() const { return m_desc; }
+	unsigned Version() const { return m_version; }
 
 private:
+	unsigned m_version;
 	IDirect3DDevice8 *m_device;
 	IUnknown *m_container;
 	D3DSURFACE_DESC m_desc;
@@ -181,6 +186,7 @@ public:
 	}
 	~NullTexture()
 	{
+		ww_gl_forget_texture(this);
 		for (size_t i = 0; i < m_levels.size(); ++i) delete m_levels[i];
 		m_device->Release();
 	}
@@ -193,6 +199,25 @@ public:
 		return D3D_OK;
 	}
 	D3DRESOURCETYPE STDMETHODCALLTYPE GetType() { return D3DRTYPE_TEXTURE; }
+
+	/* What the OpenGL side needs to upload this texture. */
+	void Describe(WWGLTexture *out)
+	{
+		out->key = this;
+		out->version = 0;
+		out->level_count = 0;
+		for (size_t i = 0; i < m_levels.size() && i < 16; ++i) {
+			const D3DSURFACE_DESC &d = m_levels[i]->Desc();
+			WWGLTextureLevel &lv = out->levels[i];
+			lv.width = d.Width;
+			lv.height = d.Height;
+			lv.pitch = m_levels[i]->Pitch();
+			lv.format = d.Format;
+			lv.data = m_levels[i]->Bits();
+			out->version += m_levels[i]->Version();
+			out->level_count++;
+		}
+	}
 	DWORD STDMETHODCALLTYPE GetLevelCount() { return (DWORD)m_levels.size(); }
 
 	HRESULT STDMETHODCALLTYPE GetLevelDesc(UINT level, D3DSURFACE_DESC *desc)
@@ -311,6 +336,7 @@ public:
 		*desc = m_desc;
 		return D3D_OK;
 	}
+	const BYTE *Data() const { return &m_data[0]; }
 private:
 	D3DVERTEXBUFFER_DESC m_desc;
 	std::vector<BYTE> m_data;
@@ -341,6 +367,8 @@ public:
 		*desc = m_desc;
 		return D3D_OK;
 	}
+	const BYTE *Data() const { return &m_data[0]; }
+	bool Is_32Bit() const { return m_desc.Format == D3DFMT_INDEX32; }
 private:
 	D3DINDEXBUFFER_DESC m_desc;
 	std::vector<BYTE> m_data;
@@ -436,7 +464,11 @@ public:
 		m_indices = NULL;
 		m_base_vertex = 0;
 		for (int i = 0; i < 512; ++i) Identity(&m_transforms[i]);
+		memset(&m_material, 0, sizeof(m_material));
+		memset(m_lights, 0, sizeof(m_lights));
+		memset(m_light_enabled, 0, sizeof(m_light_enabled));
 		Create_Back_Buffers(pp);
+		Reset_Default_States();
 	}
 	~NullDevice()
 	{
@@ -483,6 +515,7 @@ public:
 		if (!pp) return D3DERR_INVALIDCALL;
 		Release_Back_Buffers();
 		Create_Back_Buffers(*pp);
+		Reset_Viewport();
 		*pp = m_pp;
 		return D3D_OK;
 	}
@@ -507,6 +540,7 @@ public:
 	{
 		if (target) Replace(m_target, target);
 		Replace(m_zstencil, zstencil);
+		Reset_Viewport(); /* Direct3D resets the viewport to the new target */
 		return D3D_OK;
 	}
 	HRESULT STDMETHODCALLTYPE CreateRenderTarget(UINT w, UINT h, D3DFORMAT f, D3DMULTISAMPLE_TYPE, WINBOOL, IDirect3DSurface8 **out)
@@ -669,6 +703,117 @@ public:
 		return D3D_OK;
 	}
 
+	/* Viewport, material and lights: kept for the OpenGL side. */
+	HRESULT STDMETHODCALLTYPE SetViewport(const D3DVIEWPORT8 *vp)
+	{
+		if (!vp) return D3DERR_INVALIDCALL;
+		m_viewport = *vp;
+		return D3D_OK;
+	}
+	HRESULT STDMETHODCALLTYPE GetViewport(D3DVIEWPORT8 *vp)
+	{
+		if (!vp) return D3DERR_INVALIDCALL;
+		*vp = m_viewport;
+		return D3D_OK;
+	}
+	HRESULT STDMETHODCALLTYPE SetMaterial(const D3DMATERIAL8 *m)
+	{
+		if (!m) return D3DERR_INVALIDCALL;
+		m_material = *m;
+		return D3D_OK;
+	}
+	HRESULT STDMETHODCALLTYPE GetMaterial(D3DMATERIAL8 *m)
+	{
+		if (!m) return D3DERR_INVALIDCALL;
+		*m = m_material;
+		return D3D_OK;
+	}
+	HRESULT STDMETHODCALLTYPE SetLight(DWORD index, const D3DLIGHT8 *light)
+	{
+		if (index >= 8 || !light) return D3DERR_INVALIDCALL;
+		m_lights[index] = *light;
+		return D3D_OK;
+	}
+	HRESULT STDMETHODCALLTYPE GetLight(DWORD index, D3DLIGHT8 *light)
+	{
+		if (index >= 8 || !light) return D3DERR_INVALIDCALL;
+		*light = m_lights[index];
+		return D3D_OK;
+	}
+	HRESULT STDMETHODCALLTYPE LightEnable(DWORD index, WINBOOL enable)
+	{
+		if (index >= 8) return D3DERR_INVALIDCALL;
+		m_light_enabled[index] = enable != FALSE;
+		return D3D_OK;
+	}
+	HRESULT STDMETHODCALLTYPE GetLightEnable(DWORD index, WINBOOL *enable)
+	{
+		if (index >= 8 || !enable) return D3DERR_INVALIDCALL;
+		*enable = m_light_enabled[index] ? TRUE : FALSE;
+		return D3D_OK;
+	}
+
+	/* Drawing: forwarded to OpenGL when a window with a context is open. */
+	HRESULT STDMETHODCALLTYPE Clear(DWORD count, const D3DRECT *rects, DWORD flags, D3DCOLOR color, float z, DWORD stencil)
+	{
+		ww_gl_clear(m_viewport, Target_Height(), count, rects, flags, color, z, stencil);
+		return D3D_OK;
+	}
+	HRESULT STDMETHODCALLTYPE Present(const RECT *, const RECT *, HWND, const RGNDATA *)
+	{
+		ww_gl_present();
+		return D3D_OK;
+	}
+	HRESULT STDMETHODCALLTYPE DrawIndexedPrimitive(D3DPRIMITIVETYPE type, UINT, UINT, UINT start_index, UINT prim_count)
+	{
+		if (!ww_gl_active() || !m_streams[0] || !m_indices) return D3D_OK;
+		WWGLDrawState st;
+		Fill_Draw_State(&st, type, prim_count);
+		st.vertices = ((NullVertexBuffer *)m_streams[0])->Data();
+		st.stride = m_stream_stride[0];
+		st.indices = ((NullIndexBuffer *)m_indices)->Data();
+		st.indices_32bit = ((NullIndexBuffer *)m_indices)->Is_32Bit();
+		st.base_vertex = m_base_vertex;
+		st.start = start_index;
+		ww_gl_draw(st);
+		return D3D_OK;
+	}
+	HRESULT STDMETHODCALLTYPE DrawPrimitive(D3DPRIMITIVETYPE type, UINT start_vertex, UINT prim_count)
+	{
+		if (!ww_gl_active() || !m_streams[0]) return D3D_OK;
+		WWGLDrawState st;
+		Fill_Draw_State(&st, type, prim_count);
+		st.vertices = ((NullVertexBuffer *)m_streams[0])->Data();
+		st.stride = m_stream_stride[0];
+		st.start = start_vertex;
+		ww_gl_draw(st);
+		return D3D_OK;
+	}
+	HRESULT STDMETHODCALLTYPE DrawPrimitiveUP(D3DPRIMITIVETYPE type, UINT prim_count, const void *data, UINT stride)
+	{
+		if (!ww_gl_active() || !data) return D3D_OK;
+		WWGLDrawState st;
+		Fill_Draw_State(&st, type, prim_count);
+		st.vertices = (const BYTE *)data;
+		st.stride = stride;
+		ww_gl_draw(st);
+		return D3D_OK;
+	}
+	HRESULT STDMETHODCALLTYPE DrawIndexedPrimitiveUP(D3DPRIMITIVETYPE type, UINT, UINT, UINT prim_count,
+	                                                 const void *index_data, D3DFORMAT index_format,
+	                                                 const void *data, UINT stride)
+	{
+		if (!ww_gl_active() || !data || !index_data) return D3D_OK;
+		WWGLDrawState st;
+		Fill_Draw_State(&st, type, prim_count);
+		st.vertices = (const BYTE *)data;
+		st.stride = stride;
+		st.indices = (const BYTE *)index_data;
+		st.indices_32bit = index_format == D3DFMT_INDEX32;
+		ww_gl_draw(st);
+		return D3D_OK;
+	}
+
 	/* Fixed-function only: shaders get handles but are never run. */
 	HRESULT STDMETHODCALLTYPE CreateVertexShader(const DWORD *, const DWORD *, DWORD *handle, DWORD)
 	{
@@ -698,6 +843,99 @@ public:
 	}
 
 private:
+	/* Direct3D's documented starting values for the settings that matter. */
+	void Reset_Default_States()
+	{
+		m_render_state[D3DRS_ZENABLE] = m_pp.EnableAutoDepthStencil ? D3DZB_TRUE : D3DZB_FALSE;
+		m_render_state[D3DRS_FILLMODE] = D3DFILL_SOLID;
+		m_render_state[D3DRS_SHADEMODE] = D3DSHADE_GOURAUD;
+		m_render_state[D3DRS_ZWRITEENABLE] = TRUE;
+		m_render_state[D3DRS_SRCBLEND] = D3DBLEND_ONE;
+		m_render_state[D3DRS_DESTBLEND] = D3DBLEND_ZERO;
+		m_render_state[D3DRS_CULLMODE] = D3DCULL_CCW;
+		m_render_state[D3DRS_ZFUNC] = D3DCMP_LESSEQUAL;
+		m_render_state[D3DRS_ALPHAFUNC] = D3DCMP_ALWAYS;
+		m_render_state[D3DRS_LIGHTING] = TRUE;
+		m_render_state[D3DRS_COLORVERTEX] = TRUE;
+		m_render_state[D3DRS_DIFFUSEMATERIALSOURCE] = D3DMCS_COLOR1;
+		m_render_state[D3DRS_SPECULARMATERIALSOURCE] = D3DMCS_COLOR2;
+		m_render_state[D3DRS_AMBIENTMATERIALSOURCE] = D3DMCS_MATERIAL;
+		m_render_state[D3DRS_EMISSIVEMATERIALSOURCE] = D3DMCS_MATERIAL;
+		m_render_state[D3DRS_COLORWRITEENABLE] = 15;
+		m_render_state[D3DRS_STENCILFUNC] = D3DCMP_ALWAYS;
+		m_render_state[D3DRS_STENCILMASK] = 0xFFFFFFFF;
+		m_render_state[D3DRS_STENCILWRITEMASK] = 0xFFFFFFFF;
+		m_render_state[D3DRS_STENCILFAIL] = D3DSTENCILOP_KEEP;
+		m_render_state[D3DRS_STENCILZFAIL] = D3DSTENCILOP_KEEP;
+		m_render_state[D3DRS_STENCILPASS] = D3DSTENCILOP_KEEP;
+		m_render_state[D3DRS_BLENDOP] = D3DBLENDOP_ADD;
+		m_render_state[D3DRS_FOGSTART] = 0;
+		float one = 1.0f;
+		memcpy(&m_render_state[D3DRS_FOGEND], &one, 4);
+		memcpy(&m_render_state[D3DRS_FOGDENSITY], &one, 4);
+		for (int i = 0; i < 8; ++i) {
+			DWORD *ts = m_stage_state[i];
+			ts[D3DTSS_COLOROP] = i == 0 ? D3DTOP_MODULATE : D3DTOP_DISABLE;
+			ts[D3DTSS_ALPHAOP] = i == 0 ? D3DTOP_SELECTARG1 : D3DTOP_DISABLE;
+			ts[D3DTSS_COLORARG1] = D3DTA_TEXTURE;
+			ts[D3DTSS_COLORARG2] = D3DTA_CURRENT;
+			ts[D3DTSS_ALPHAARG1] = D3DTA_TEXTURE;
+			ts[D3DTSS_ALPHAARG2] = D3DTA_CURRENT;
+			ts[D3DTSS_TEXCOORDINDEX] = (DWORD)i;
+			ts[D3DTSS_ADDRESSU] = D3DTADDRESS_WRAP;
+			ts[D3DTSS_ADDRESSV] = D3DTADDRESS_WRAP;
+			ts[D3DTSS_MAGFILTER] = D3DTEXF_POINT;
+			ts[D3DTSS_MINFILTER] = D3DTEXF_POINT;
+			ts[D3DTSS_MIPFILTER] = D3DTEXF_NONE;
+		}
+		Reset_Viewport();
+	}
+
+	void Reset_Viewport()
+	{
+		D3DSURFACE_DESC d;
+		memset(&d, 0, sizeof(d));
+		if (m_target) m_target->GetDesc(&d);
+		m_viewport.X = 0;
+		m_viewport.Y = 0;
+		m_viewport.Width = d.Width ? d.Width : m_pp.BackBufferWidth;
+		m_viewport.Height = d.Height ? d.Height : m_pp.BackBufferHeight;
+		m_viewport.MinZ = 0.0f;
+		m_viewport.MaxZ = 1.0f;
+	}
+
+	UINT Target_Height()
+	{
+		D3DSURFACE_DESC d;
+		memset(&d, 0, sizeof(d));
+		if (m_target) m_target->GetDesc(&d);
+		return d.Height ? d.Height : m_pp.BackBufferHeight;
+	}
+
+	void Fill_Draw_State(WWGLDrawState *st, D3DPRIMITIVETYPE type, UINT prim_count)
+	{
+		memset(st, 0, sizeof(*st));
+		st->render_state = m_render_state;
+		st->stage_state = m_stage_state;
+		st->transforms = m_transforms;
+		for (int i = 0; i < 8; ++i) {
+			st->textures[i] = NULL;
+			if (m_textures[i] && m_textures[i]->GetType() == D3DRTYPE_TEXTURE) {
+				((NullTexture *)m_textures[i])->Describe(&m_gl_textures[i]);
+				st->textures[i] = &m_gl_textures[i];
+			}
+		}
+		st->viewport = m_viewport;
+		st->material = m_material;
+		memcpy(st->lights, m_lights, sizeof(m_lights));
+		memcpy(st->light_enabled, m_light_enabled, sizeof(m_light_enabled));
+		st->target_width = m_pp.BackBufferWidth;
+		st->target_height = Target_Height();
+		st->fvf = m_vs;   /* fixed-function: the "shader" handle is the FVF */
+		st->type = type;
+		st->primitive_count = prim_count;
+	}
+
 	static void Identity(D3DMATRIX *m)
 	{
 		memset(m, 0, sizeof(*m));
@@ -763,6 +1001,11 @@ private:
 	IDirect3DIndexBuffer8 *m_indices;
 	UINT m_base_vertex;
 	DWORD m_vs, m_ps, m_next_shader;
+	D3DVIEWPORT8 m_viewport;
+	D3DMATERIAL8 m_material;
+	D3DLIGHT8 m_lights[8];
+	bool m_light_enabled[8];
+	WWGLTexture m_gl_textures[8];
 };
 
 /* ------------------------------------------------------------------------ */
