@@ -70,6 +70,36 @@ target_include_directories(platform PUBLIC
 find_package(Threads REQUIRED)
 target_link_libraries(platform PUBLIC Threads::Threads)
 
+# Game window: SDL2 (32-bit). Ubuntu 24.04 cannot install libsdl2-dev:i386
+# next to 64-bit packages, so docs/BUILDING.md unpacks its headers into a
+# folder instead; point SDL2_ROOT at it (default /opt/sdl2-i386/usr).
+# Without SDL the game builds with no window (Platform/src/window_null.cpp).
+set(SDL2_ROOT "/opt/sdl2-i386/usr" CACHE PATH "Folder holding include/SDL2 for 32-bit SDL2")
+option(RENEGADE_USE_SDL "Open a window with SDL2 when it is found" ON)
+if(RENEGADE_USE_SDL)
+    find_path(SDL2_INCLUDE_DIR SDL.h
+        HINTS ${SDL2_ROOT}/include/SDL2 /usr/include/SDL2
+        NO_DEFAULT_PATH)
+    find_path(SDL2_ARCH_INCLUDE_DIR SDL2/_real_SDL_config.h
+        HINTS ${SDL2_ROOT}/include/i386-linux-gnu /usr/include/i386-linux-gnu
+        NO_DEFAULT_PATH)
+    find_library(SDL2_LIBRARY NAMES libSDL2-2.0.so.0 SDL2-2.0 SDL2
+        HINTS /usr/lib/i386-linux-gnu ${SDL2_ROOT}/lib/i386-linux-gnu
+        NO_DEFAULT_PATH)
+endif()
+if(RENEGADE_USE_SDL AND SDL2_INCLUDE_DIR AND SDL2_LIBRARY)
+    message(STATUS "Game window: SDL2 (${SDL2_LIBRARY})")
+    target_sources(platform PRIVATE Code/Platform/src/sdl_window.cpp)
+    target_include_directories(platform PRIVATE ${SDL2_INCLUDE_DIR})
+    if(SDL2_ARCH_INCLUDE_DIR)
+        target_include_directories(platform PRIVATE ${SDL2_ARCH_INCLUDE_DIR})
+    endif()
+    target_link_libraries(platform PUBLIC ${SDL2_LIBRARY})
+else()
+    message(STATUS "Game window: none (SDL2 32-bit not found; see docs/BUILDING.md)")
+    target_sources(platform PRIVATE Code/Platform/src/window_null.cpp)
+endif()
+
 add_library(wwdebug STATIC ${WWDEBUG_SOURCES})
 target_include_directories(wwdebug PUBLIC ${CODE}/wwdebug)
 target_link_libraries(wwdebug PUBLIC platform)
@@ -154,8 +184,23 @@ add_library(scontrol STATIC ${SCONTROL_SOURCES})
 target_include_directories(scontrol PUBLIC ${CODE}/SControl)
 target_link_libraries(scontrol PUBLIC wwnet wwlib)
 
+# Menus are Win32 dialog templates in Commando/chat.rc. There is no resource
+# compiler here, so a script turns them into C++ data at build time; the
+# game registers them at start-up (ww_register_dialog_resources).
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(RC_DIALOGS_CPP ${CMAKE_CURRENT_BINARY_DIR}/generated/rc_dialogs.cpp)
+add_custom_command(
+    OUTPUT ${RC_DIALOGS_CPP}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/generated
+    COMMAND Python3::Interpreter ${CODE}/Platform/scripts/rc_dialogs.py
+            ${CODE}/Commando/chat.rc ${RC_DIALOGS_CPP}
+            ${CODE}/Commando/resource.h ${CODE}/Commando/dialogresource.h
+    DEPENDS ${CODE}/Platform/scripts/rc_dialogs.py ${CODE}/Commando/chat.rc
+            ${CODE}/Commando/resource.h ${CODE}/Commando/dialogresource.h
+    COMMENT "Converting menu dialogs from chat.rc")
+
 # The game itself: startup, menus, network game modes, console.
-add_library(commando STATIC ${COMMANDO_SOURCES})
+add_library(commando STATIC ${COMMANDO_SOURCES} ${RC_DIALOGS_CPP})
 target_include_directories(commando PUBLIC ${CODE}/Commando ${CODE} ${CODE}/BandTest)
 target_link_libraries(commando PUBLIC combat scripts wwonline binkmovie scontrol wwphys wwui wwaudio ww3d2 wwnet wwtranslatedb wwbitpack wwutil wwsaveload wwmath wwlib wwdebug platform)
 
@@ -188,3 +233,22 @@ add_test(NAME renegade_version COMMAND renegade --version)
 set_tests_properties(renegade_version PROPERTIES PASS_REGULAR_EXPRESSION "[1-9][0-9]* mission scripts linked")
 add_test(NAME renegade_no_data COMMAND renegade --data ${CMAKE_CURRENT_BINARY_DIR}/no-such-folder)
 set_tests_properties(renegade_no_data PROPERTIES PASS_REGULAR_EXPRESSION "no game data found")
+
+# The menu dialogs converted from chat.rc can be found and read back.
+add_executable(menu_resources_test tests/menu_resources_test.cpp ${RC_DIALOGS_CPP})
+target_include_directories(menu_resources_test PRIVATE ${CODE}/Commando)
+target_link_libraries(menu_resources_test PRIVATE platform)
+add_test(NAME menu_resources_test COMMAND menu_resources_test)
+set_tests_properties(renegade_version PROPERTIES PASS_REGULAR_EXPRESSION "[1-9][0-9]* mission scripts linked, [1-9][0-9]* menu dialogs")
+
+# Window and input (only when SDL was found): fake key, mouse and close events
+# reach the game's input queue as DirectInput codes.
+if(RENEGADE_USE_SDL AND SDL2_INCLUDE_DIR AND SDL2_LIBRARY)
+    add_executable(window_input_test tests/window_input_test.cpp)
+    target_include_directories(window_input_test PRIVATE ${SDL2_INCLUDE_DIR})
+    if(SDL2_ARCH_INCLUDE_DIR)
+        target_include_directories(window_input_test PRIVATE ${SDL2_ARCH_INCLUDE_DIR})
+    endif()
+    target_link_libraries(window_input_test PRIVATE platform)
+    add_test(NAME window_input_test COMMAND window_input_test)
+endif()
