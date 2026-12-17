@@ -42,6 +42,7 @@
 #include "pscene.h"
 #include "staticanimphys.h"
 #include "elevator.h"
+#include "colmathaabox.h"	// port: inline Overlap_Test bodies (no out-of-line copy at -O2)
 
 
 //////////////////////////////////////////////////////////////////////
