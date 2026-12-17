@@ -1,0 +1,51 @@
+# Builds the Linux debug version (with its tests) and the PS Vita VPK on
+# every push and pull request. No game data is used or needed.
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install 32-bit tools and libraries
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update -q
+          sudo apt-get install -y -q g++-multilib cmake python3 xvfb \
+              libsdl2-2.0-0:i386 libgl1:i386 libgl1-mesa-dri:i386 fonts-liberation
+          # libsdl2-dev:i386 cannot be installed next to the 64-bit packages;
+          # unpack its headers instead (see docs/BUILDING.md).
+          cd /tmp && apt-get download libsdl2-dev:i386
+          sudo dpkg -x libsdl2-dev_*_i386.deb /opt/sdl2-i386
+      - name: Build
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build -j"$(nproc)"
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  vita:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install VitaSDK
+        run: |
+          echo "VITASDK=/usr/local/vitasdk" >> "$GITHUB_ENV"
+          echo "/usr/local/vitasdk/bin" >> "$GITHUB_PATH"
+          export VITASDK=/usr/local/vitasdk
+          sudo mkdir -p $VITASDK && sudo chown "$USER" $VITASDK
+          git clone --depth 1 https://github.com/vitasdk/vdpm /tmp/vdpm
+          cd /tmp/vdpm && ./bootstrap-vitasdk.sh && ./install-all.sh
+      - name: Build Renegade.vpk
+        run: |
+          cmake -B build-vita -DCMAKE_TOOLCHAIN_FILE=$VITASDK/share/vita.toolchain.cmake -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-vita -j"$(nproc)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Renegade-vpk
+          path: build-vita/Renegade.vpk
