@@ -1,6 +1,8 @@
-# Renegade for Vita: build for Linux (debug builds) and, later, the PS Vita.
+# Renegade for Vita: build for Linux (debug builds) and the PS Vita.
 #
 # Linux:  cmake -B build -DCMAKE_BUILD_TYPE=Debug && cmake --build build -j
+# Vita:   cmake -B build-vita -DCMAKE_TOOLCHAIN_FILE=$VITASDK/share/vita.toolchain.cmake
+#         cmake --build build-vita -j        (makes Renegade.vpk; see docs/VITA.md)
 #
 # The original Visual C++ 6 workspace (Code/commando.dsw) is left untouched.
 # Game data is never part of this repository; the game reads it from the
@@ -8,6 +10,15 @@
 
 cmake_minimum_required(VERSION 3.16)
 project(RenegadeForVita LANGUAGES C CXX)
+
+# The VitaSDK toolchain file sets VITA.
+if(VITA OR CMAKE_C_COMPILER MATCHES "arm-vita-eabi")
+    set(RENEGADE_VITA ON)
+    include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
+    message(STATUS "Target: PS Vita")
+else()
+    set(RENEGADE_VITA OFF)
+endif()
 
 option(RENEGADE_LINUX_32BIT "Build 32-bit on Linux (the engine assumes 32-bit pointers)" ON)
 
@@ -78,7 +89,7 @@ target_link_libraries(platform PUBLIC Threads::Threads)
 # Without SDL the game builds with no window (Platform/src/window_null.cpp).
 set(SDL2_ROOT "/opt/sdl2-i386/usr" CACHE PATH "Folder holding include/SDL2 for 32-bit SDL2")
 option(RENEGADE_USE_SDL "Open a window with SDL2 when it is found" ON)
-if(RENEGADE_USE_SDL)
+if(RENEGADE_USE_SDL AND NOT RENEGADE_VITA)
     find_path(SDL2_INCLUDE_DIR SDL.h
         HINTS ${SDL2_ROOT}/include/SDL2 /usr/include/SDL2
         NO_DEFAULT_PATH)
@@ -89,7 +100,14 @@ if(RENEGADE_USE_SDL)
         HINTS /usr/lib/i386-linux-gnu ${SDL2_ROOT}/lib/i386-linux-gnu
         NO_DEFAULT_PATH)
 endif()
-if(RENEGADE_USE_SDL AND SDL2_INCLUDE_DIR AND SDL2_LIBRARY)
+if(RENEGADE_VITA)
+    # Vita: the screen through vitaGL, the Vita's own controls and audio.
+    message(STATUS "Game window: Vita screen (vitaGL)")
+    target_sources(platform PRIVATE
+        Code/Platform/src/vita_window.cpp
+        Code/Platform/src/audio_vita.cpp
+        Code/Platform/src/d3d8_gl.cpp)
+elseif(RENEGADE_USE_SDL AND SDL2_INCLUDE_DIR AND SDL2_LIBRARY)
     message(STATUS "Game window: SDL2 (${SDL2_LIBRARY})")
     target_sources(platform PRIVATE Code/Platform/src/sdl_window.cpp Code/Platform/src/audio_sdl.cpp)
     # Drawing: OpenGL 1.x fixed function (32-bit libGL from libgl1:i386).
@@ -228,6 +246,29 @@ target_link_libraries(renegade PRIVATE
     wwnet wwtranslatedb wwbitpack wwutil wwsaveload wwmath wwlib wwdebug platform
     -Wl,--no-whole-archive
     pthread)
+
+if(RENEGADE_VITA)
+    # vitaGL and the Vita system libraries it and the platform layer use.
+    target_link_libraries(renegade PRIVATE
+        vitaGL vitashark SceShaccCgExt mathneon taihen_stub
+        SceShaccCg_stub SceKernelDmacMgr_stub SceGxm_stub SceDisplay_stub
+        SceCtrl_stub SceTouch_stub SceAudio_stub ScePower_stub
+        SceAppMgr_stub SceAppUtil_stub SceCommonDialog_stub SceSysmodule_stub
+        SceNet_stub SceNetCtl_stub SceLibKernel_stub SceIofilemgr_stub
+        stdc++ m c)
+    set(VITA_TITLEID "RFVP00001")
+    set(VITA_VERSION "00.01")
+    # UNSAFE: the game reads ux0:data/renegade/, outside its own folder.
+    vita_create_self(eboot.bin renegade UNSAFE)
+    vita_create_vpk(Renegade.vpk ${VITA_TITLEID} eboot.bin
+        VERSION ${VITA_VERSION}
+        NAME "Renegade (Vita port)"
+        FILE ${CMAKE_SOURCE_DIR}/vita/sce_sys/icon0.png sce_sys/icon0.png
+        FILE ${CMAKE_SOURCE_DIR}/vita/sce_sys/livearea/contents/bg.png sce_sys/livearea/contents/bg.png
+        FILE ${CMAKE_SOURCE_DIR}/vita/sce_sys/livearea/contents/startup.png sce_sys/livearea/contents/startup.png
+        FILE ${CMAKE_SOURCE_DIR}/vita/sce_sys/livearea/contents/template.xml sce_sys/livearea/contents/template.xml)
+    return()   # the tests below are for the PC build
+endif()
 
 # Smoke test for the platform layer and core libraries.
 enable_testing()

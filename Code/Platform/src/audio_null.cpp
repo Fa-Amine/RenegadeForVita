@@ -28,7 +28,18 @@ void *Thread_Main(void *)
 		g_mix(&buffer[0], frames, g_user);
 		next.tv_nsec += step_ns;
 		while (next.tv_nsec >= 1000000000L) { next.tv_nsec -= 1000000000L; next.tv_sec++; }
+#ifdef __vita__
+		/* No clock_nanosleep on the Vita: sleep for what is left. */
+		struct timespec now;
+		clock_gettime(CLOCK_MONOTONIC, &now);
+		long long left = (long long)(next.tv_sec - now.tv_sec) * 1000000000LL + (next.tv_nsec - now.tv_nsec);
+		if (left > 0) {
+			struct timespec rest = { (time_t)(left / 1000000000LL), (long)(left % 1000000000LL) };
+			nanosleep(&rest, NULL);
+		}
+#else
 		clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, NULL);
+#endif
 	}
 	return 0;
 }

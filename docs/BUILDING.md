@@ -83,6 +83,10 @@ The `RENEGADE_DATA` environment variable works too. With no data,
 | Gamepad | Twin-stick controls (`Code/Platform/src/ww_gamepad.cpp`): left stick moves, right stick looks, R/R2 fire, L/L2 alternate fire, cross jump, circle crouch, square reload, triangle use, d-pad up/down change weapon, start opens the menu. The pad presses the keys and moves the mouse the way your key bindings expect, so the Vita will use the same code. On PC any controller SDL knows works. Checked by `tests/gamepad_test.cpp` |
 | `WWOnline`, `SControl`, `BinkMovie` | Build on Linux. Westwood Online stays switched off (its COM objects can never be created). GameSpy, CD-key checks, the IE web browser and Bink video are not in the source release, so `*_null.cpp` stand-ins make them do nothing; cutscenes are skipped for now |
 
+## PS Vita
+
+See [VITA.md](VITA.md) for the VitaSDK setup, building `Renegade.vpk`, and where your game files go on the Vita.
+
 ## Debugging tips
 
 - On a crash the game prints its call stack. Turn an address such as `renegade(+0x1d18fe)` into a source line with `addr2line -f -C -e renegade 0x1d18fe`.
