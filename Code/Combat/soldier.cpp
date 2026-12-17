@@ -98,6 +98,7 @@
 #include "weaponview.h"
 #include "ffactory.h"
 #include "realcrc.h"
+#include "colmathaabox.h"	// port: inline Overlap_Test bodies (no out-of-line copy at -O2)
 
 /*
 **

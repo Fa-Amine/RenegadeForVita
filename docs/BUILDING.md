@@ -40,7 +40,7 @@ headers into `/opt/sdl2-i386`:
 ```sh
 sudo dpkg --add-architecture i386
 sudo apt update
-sudo apt install libsdl2-2.0-0:i386 libgl1:i386 libgl1-mesa-dri:i386 python3
+sudo apt install libsdl2-2.0-0:i386 libgl1:i386 libgl1-mesa-dri:i386 libgl-dev python3
 cd /tmp && apt download libsdl2-dev:i386
 sudo dpkg -x libsdl2-dev_*_i386.deb /opt/sdl2-i386
 ```

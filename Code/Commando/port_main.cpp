@@ -136,6 +136,18 @@ int main(int argc, char **argv)
 #ifdef __vita__
 	/* The player copies their own Renegade files here (see docs/VITA.md). */
 	if (data_folder == NULL || data_folder[0] == 0) data_folder = "ux0:data/renegade";
+	/* The Vita has no console: write everything the game prints to a log
+	** file next to the game data, so a tester can send it back. Unbuffered,
+	** so the last lines before a crash are kept. */
+	mkdir(data_folder, 0777);
+	{
+		char log_path[1024];
+		snprintf(log_path, sizeof(log_path), "%s/renegade_log.txt", data_folder);
+		remove(log_path);
+		if (freopen(log_path, "a", stderr) != NULL) setvbuf(stderr, NULL, _IONBF, 0);
+		if (freopen(log_path, "a", stdout) != NULL) setvbuf(stdout, NULL, _IONBF, 0);
+		fprintf(stderr, "Renegade for Vita: starting, data folder '%s'.\n", data_folder);
+	}
 #else
 	if (data_folder == NULL || data_folder[0] == 0) data_folder = ".";
 #endif
