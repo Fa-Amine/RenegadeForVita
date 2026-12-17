@@ -1084,7 +1084,11 @@ void CPUDetectClass::Init_Compact_Log()
 
 #ifdef _UNIX
 	tzset();
+#ifdef __vita__
+	COMPACTLOG(("%d\t",(int)(_timezone/60)));
+#else
 	COMPACTLOG(("%d\t",(int)(timezone/60)));
+#endif
 #else
 	TIME_ZONE_INFORMATION time_zone;
 	GetTimeZoneInformation(&time_zone);

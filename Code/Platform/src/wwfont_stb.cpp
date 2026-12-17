@@ -22,6 +22,7 @@
 
 #include <ctype.h>
 #include <dirent.h>
+#include <sys/stat.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -92,8 +93,10 @@ bool Find_In_Folder(const std::string &folder, const std::string &lower_name, in
 		if (Lower(entry->d_name) == lower_name) {
 			found = full;
 			ok = true;
-		} else if (depth > 0 && (entry->d_type == DT_DIR || entry->d_type == DT_UNKNOWN)) {
-			subdirs.push_back(full);
+		} else if (depth > 0) {
+			/* stat() rather than d_type, which the Vita's C library lacks. */
+			struct stat st;
+			if (stat(full.c_str(), &st) == 0 && S_ISDIR(st.st_mode)) subdirs.push_back(full);
 		}
 	}
 	closedir(dir);

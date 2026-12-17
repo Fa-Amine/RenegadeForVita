@@ -26,6 +26,23 @@
 #ifndef GL_BGRA
 #define GL_BGRA GL_BGRA_EXT
 #endif
+/* OpenGL 1.5 renamed the combiner sources; vitaGL only has the new names. */
+#define GL_SOURCE0_RGB   GL_SRC0_RGB
+#define GL_SOURCE1_RGB   GL_SRC1_RGB
+#define GL_SOURCE2_RGB   GL_SRC2_RGB
+#define GL_SOURCE0_ALPHA GL_SRC0_ALPHA
+#define GL_SOURCE1_ALPHA GL_SRC1_ALPHA
+#define GL_SOURCE2_ALPHA GL_SRC2_ALPHA
+/* vitaGL has no automatic texture coordinates (glTexGen) and no separate
+** specular colour. Without texgen, the few effects that use camera-space
+** coordinates (chrome-like reflections, some projected shadows) draw with
+** their normal texture coordinates for now. */
+#define WW_GL_NO_TEXGEN 1
+/* Lights: vitaGL takes attenuation through glLightfv only and has no spot
+** lights, so spot lights shine in all directions for now. */
+#define WW_GL_NO_SPOT_LIGHTS 1
+static inline void glLightf(GLenum light, GLenum pname, GLfloat value) { glLightfv(light, pname, &value); }
+#define WW_GL_NO_SEPARATE_SPECULAR 1
 #else
 #define GL_GLEXT_PROTOTYPES 1
 #include <GL/gl.h>
@@ -65,7 +82,9 @@ static void Init_Once(void)
 
 	glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 	glFrontFace(GL_CW);   /* Direct3D's front faces are clockwise */
+#ifndef WW_GL_NO_SEPARATE_SPECULAR
 	glLightModeli(GL_LIGHT_MODEL_COLOR_CONTROL, GL_SEPARATE_SPECULAR_COLOR);
+#endif
 }
 
 /* ------------------------------------------------------------------------ */
@@ -294,7 +313,9 @@ static GLuint Texture_For(const WWGLTexture *tex, UINT *levels_out)
 			glTexImage2D(GL_TEXTURE_2D, (GLint)i, GL_RGBA, (GLsizei)lv.width, (GLsizei)lv.height, 0,
 			             GL_RGBA, GL_UNSIGNED_BYTE, rgba.empty() ? NULL : &rgba[0]);
 		}
+#ifdef GL_TEXTURE_MAX_LEVEL
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, (GLint)(tex->level_count ? tex->level_count - 1 : 0));
+#endif
 		e.version = tex->version;
 		e.levels = tex->level_count;
 	}
@@ -569,7 +590,9 @@ static void Apply_Lighting(const WWGLDrawState &s, bool has_normals, bool has_di
 			/* OpenGL wants the direction towards the light. */
 			GLfloat dir[4] = { -l.Direction.x, -l.Direction.y, -l.Direction.z, 0.0f };
 			glLightfv(light, GL_POSITION, dir);
+#ifndef WW_GL_NO_SPOT_LIGHTS
 			glLightf(light, GL_SPOT_CUTOFF, 180.0f);
+#endif
 			glLightf(light, GL_CONSTANT_ATTENUATION, 1.0f);
 			glLightf(light, GL_LINEAR_ATTENUATION, 0.0f);
 			glLightf(light, GL_QUADRATIC_ATTENUATION, 0.0f);
@@ -579,6 +602,7 @@ static void Apply_Lighting(const WWGLDrawState &s, bool has_normals, bool has_di
 			glLightf(light, GL_CONSTANT_ATTENUATION, l.Attenuation0);
 			glLightf(light, GL_LINEAR_ATTENUATION, l.Attenuation1);
 			glLightf(light, GL_QUADRATIC_ATTENUATION, l.Attenuation2);
+#ifndef WW_GL_NO_SPOT_LIGHTS
 			if (l.Type == D3DLIGHT_SPOT) {
 				GLfloat dir[3] = { l.Direction.x, l.Direction.y, l.Direction.z };
 				glLightfv(light, GL_SPOT_DIRECTION, dir);
@@ -587,13 +611,16 @@ static void Apply_Lighting(const WWGLDrawState &s, bool has_normals, bool has_di
 			} else {
 				glLightf(light, GL_SPOT_CUTOFF, 180.0f);
 			}
+#endif
 		}
 	}
 
 	GLfloat ambient[4];
 	Color_To_Floats(rs[D3DRS_AMBIENT], ambient);
 	glLightModelfv(GL_LIGHT_MODEL_AMBIENT, ambient);
+#ifndef __vita__
 	glLightModeli(GL_LIGHT_MODEL_LOCAL_VIEWER, rs[D3DRS_LOCALVIEWER] ? GL_TRUE : GL_FALSE);
+#endif
 
 	const D3DMATERIAL8 &m = s.material;
 	GLfloat md[4] = { m.Diffuse.r, m.Diffuse.g, m.Diffuse.b, m.Diffuse.a };
@@ -735,9 +762,11 @@ static int Apply_Texture_Stages(const WWGLDrawState &s, int tex_sets)
 			for (int rest = unit; rest < g_texture_units; ++rest) {
 				glActiveTexture(GL_TEXTURE0 + rest);
 				glDisable(GL_TEXTURE_2D);
+#ifndef WW_GL_NO_TEXGEN
 				glDisable(GL_TEXTURE_GEN_S);
 				glDisable(GL_TEXTURE_GEN_T);
 				glDisable(GL_TEXTURE_GEN_R);
+#endif
 			}
 			break;
 		}
@@ -769,6 +798,7 @@ static int Apply_Texture_Stages(const WWGLDrawState &s, int tex_sets)
 		/* Texture coordinates: a vertex set, or generated from the camera. */
 		const DWORD tci = ts[D3DTSS_TEXCOORDINDEX];
 		const DWORD gen = tci & 0xFFFF0000;
+#ifndef WW_GL_NO_TEXGEN
 		glDisable(GL_TEXTURE_GEN_S);
 		glDisable(GL_TEXTURE_GEN_T);
 		glDisable(GL_TEXTURE_GEN_R);
@@ -794,6 +824,7 @@ static int Apply_Texture_Stages(const WWGLDrawState &s, int tex_sets)
 			glEnable(GL_TEXTURE_GEN_T);
 			glEnable(GL_TEXTURE_GEN_R);
 		}
+#endif
 
 		/* Texture matrix. With 2D coordinates Direct3D keeps the translation
 		** in the third row; OpenGL expects it in the fourth. */

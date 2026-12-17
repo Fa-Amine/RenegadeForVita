@@ -35,6 +35,13 @@ cmake --build ~/rfv-vita -j$(nproc)
 
 The result is `~/rfv-vita/Renegade.vpk`. The PC tests are not built for the Vita.
 
+### Quick check without the VitaSDK
+
+`tools/vita_compile_check.sh` compiles every source file for the Vita's CPU
+using Ubuntu's ARM compiler and VitaSDK's public headers. It can't make a
+VPK, but it catches most Vita compile errors in a couple of minutes. The
+final "cannot find -lSce..." link error is expected.
+
 ## 3. Prepare the Vita (once)
 
 - **vitaGL needs the shader compiler module** `ur0:data/libshacccg.suprx`. Get
@@ -82,12 +89,12 @@ These are the same twin-stick controls as a PC controller (see `docs/BUILDING.md
 
 ## What to expect, and what to send back
 
-- **Build errors** are likely in a few places that no compiler has seen yet:
-  - networking (`wwnet` uses BSD sockets; the Vita's are close but not identical)
-  - the GL calls vitaGL might not have (`glPolygonMode`, some texture-combine modes)
-  - a missing system library at link time
-
-  Paste the first error and I'll fix it.
+- **Build errors:** every file already compiles for the Vita's CPU with the
+  check above, so the most likely problems are at link time (a missing or
+  renamed Vita library). Paste the first error and I'll fix it.
+- **Known gaps on the Vita** (vitaGL doesn't have these yet):
+  - automatic texture coordinates, so chrome-like reflections and some projected shadows look flat
+  - spot lights, which shine in all directions instead
 - **On the console:** without game data the program exits immediately. A crash
   makes the Vita show an error code. A crash dump in `ux0:data/` (`.psp2dmp`)
   tells me where it happened.

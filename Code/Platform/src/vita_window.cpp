@@ -118,7 +118,7 @@ void ww_window_close(void)
 {
 	if (!g_open) return;
 	ww_gamepad_release_all();
-	vglEnd();
+	/* vitaGL has no shutdown call; the system frees everything on exit. */
 	g_open = false;
 	MainWindow = NULL;
 }

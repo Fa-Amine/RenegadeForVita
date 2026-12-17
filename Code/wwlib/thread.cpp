@@ -25,7 +25,9 @@
 #include <pthread.h>
 #include <sched.h>
 #include <unistd.h>
+#ifndef __vita__
 #include <sys/syscall.h>
+#endif
 #else
 #include <process.h>
 #endif

@@ -577,13 +577,39 @@ LONG CompareFileTime(const FILETIME *a, const FILETIME *b)
 	return va < vb ? -1 : (va > vb ? 1 : 0);
 }
 
+/* timegm and tm_gmtoff are not in every C library (the Vita's newlib lacks
+** both), so work them out by hand. */
+static long long ww_days_from_civil(int y, int m, int d)
+{
+	/* Days since 1970-01-01 for a Gregorian date (Howard Hinnant's method). */
+	y -= m <= 2;
+	long long era = (y >= 0 ? y : y - 399) / 400;
+	unsigned yoe = (unsigned)(y - era * 400);
+	unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+	unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+	return era * 146097 + (long long)doe - 719468;
+}
+
+static time_t ww_timegm(const struct tm *t)
+{
+	long long days = ww_days_from_civil(t->tm_year + 1900, t->tm_mon + 1, t->tm_mday);
+	return (time_t)(days * 86400 + t->tm_hour * 3600 + t->tm_min * 60 + t->tm_sec);
+}
+
+static long ww_utc_offset_seconds(const time_t *when)
+{
+	struct tm local;
+	localtime_r(when, &local);
+	return (long)(ww_timegm(&local) - *when);
+}
+
 BOOL FileTimeToLocalFileTime(const FILETIME *in, FILETIME *out)
 {
 	/* Shift by the current offset from UTC. */
 	time_t now = time(NULL);
 	struct tm local;
 	localtime_r(&now, &local);
-	long long offset = (long long)local.tm_gmtoff * 10000000LL;
+	long long offset = (long long)ww_utc_offset_seconds(&now) * 10000000LL;
 	unsigned long long v = ww_filetime_value(in) + offset;
 	out->dwLowDateTime = (DWORD)(v & 0xFFFFFFFFu);
 	out->dwHighDateTime = (DWORD)(v >> 32);
@@ -730,7 +756,7 @@ BOOL SystemTimeToFileTime(const SYSTEMTIME *in, FILETIME *out)
 	t.tm_hour = in->wHour;
 	t.tm_min = in->wMinute;
 	t.tm_sec = in->wSecond;
-	time_t secs = timegm(&t);
+	time_t secs = ww_timegm(&t);
 	unsigned long long v = (unsigned long long)secs * 10000000ULL + 116444736000000000ULL
 		+ (unsigned long long)in->wMilliseconds * 10000ULL;
 	out->dwLowDateTime = (DWORD)(v & 0xFFFFFFFFu);

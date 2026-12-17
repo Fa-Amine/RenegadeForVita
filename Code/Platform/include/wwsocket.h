@@ -10,7 +10,9 @@
 #include "wwplatform.h"
 #include <sys/types.h>
 #include <sys/socket.h>
+#ifndef __vita__
 #include <sys/ioctl.h>
+#endif
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <arpa/inet.h>
@@ -93,6 +95,17 @@ static inline void WSASetLastError(int e) { errno = e; }
 
 static inline int closesocket(SOCKET s) { return close(s); }
 
+#ifdef __vita__
+/* No ioctl on the Vita: give the two Winsock requests the game uses their
+** Linux numbers; ioctlsocket below handles both itself. */
+#ifndef FIONBIO
+#define FIONBIO  0x5421
+#endif
+#ifndef FIONREAD
+#define FIONREAD 0x541B
+#endif
+#endif
+
 static inline int ioctlsocket(SOCKET s, long cmd, unsigned long *arg)
 {
 	if (cmd == (long)FIONBIO) {
@@ -101,10 +114,23 @@ static inline int ioctlsocket(SOCKET s, long cmd, unsigned long *arg)
 		flags = *arg ? (flags | O_NONBLOCK) : (flags & ~O_NONBLOCK);
 		return fcntl(s, F_SETFL, flags) < 0 ? SOCKET_ERROR : 0;
 	}
+#ifdef __vita__
+	/* The Vita has no ioctl. FIONREAD is only used to ask "is a packet
+	** waiting?", so peek without waiting and report a non-zero count. */
+	if (cmd == (long)FIONREAD) {
+		char probe[4];
+		int n = recv(s, probe, sizeof(probe), MSG_PEEK | MSG_DONTWAIT);
+		*arg = n > 0 ? (unsigned long)n : 0;
+		return 0;
+	}
+	errno = EINVAL;
+	return SOCKET_ERROR;
+#else
 	int v = (int)*arg;
 	int r = ioctl(s, (unsigned long)cmd, &v);
 	*arg = (unsigned long)v;
 	return r;
+#endif
 }
 
 /* Winsock error codes map onto errno values. */

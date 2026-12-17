@@ -218,6 +218,7 @@ static inline unsigned long _lrotr(unsigned long v, int s) { s &= 31; return (un
 static inline unsigned int  _rotl(unsigned int v, int s)   { s &= 31; return (v << s) | (v >> ((32 - s) & 31)); }
 static inline unsigned int  _rotr(unsigned int v, int s)   { s &= 31; return (v >> s) | (v << ((32 - s) & 31)); }
 
+#ifndef __vita__ /* the Vita's C library (newlib) has its own itoa */
 static inline char *itoa(int value, char *str, int radix)
 {
 	char tmp[34];
@@ -230,6 +231,7 @@ static inline char *itoa(int value, char *str, int radix)
 	*s = 0;
 	return str;
 }
+#endif
 #define _itoa itoa
 
 static inline char *lstrcpyn(char *d, const char *s, int n)
