@@ -16,6 +16,9 @@ if(VITA OR CMAKE_C_COMPILER MATCHES "arm-vita-eabi")
     set(RENEGADE_VITA ON)
     include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
     message(STATUS "Target: PS Vita")
+    # Debug info in the ELF only (the installed eboot.bin leaves it out), so
+    # a Vita crash dump can be turned into file and line numbers.
+    add_compile_options(-g)
 else()
     set(RENEGADE_VITA OFF)
 endif()
@@ -260,6 +263,10 @@ if(RENEGADE_VITA)
     set(VITA_VERSION "00.01")
     # UNSAFE: the game reads ux0:data/renegade/, outside its own folder.
     vita_create_self(eboot.bin renegade UNSAFE)
+    # ATTRIBUTE2=12 raises the app's main memory from 256 MB to 365 MB. The
+    # game heap alone is 256 MB (port_main.cpp), so without it the program,
+    # its stacks and vitaGL do not fit and the game dies at start-up.
+    set(VITA_MKSFOEX_FLAGS "${VITA_MKSFOEX_FLAGS} -d ATTRIBUTE2=12")
     vita_create_vpk(Renegade.vpk ${VITA_TITLEID} eboot.bin
         VERSION ${VITA_VERSION}
         NAME "Renegade (Vita port)"

@@ -76,8 +76,14 @@ static void *Quit_Timer(void *arg)
 
 #ifdef __vita__
 /* Memory for the game's own allocations (newlib's heap). The Vita gives an
-** application about 365 MB; vitaGL takes its GPU memory separately. */
-extern "C" { int _newlib_heap_size_user = 256 * 1024 * 1024; }
+** application 256 MB of main memory, or 365 MB in its larger memory mode;
+** vitaGL takes what is left. This needs the larger memory mode (ATTRIBUTE2=12 in CMakeLists.txt).
+** The main thread's stack is set too: the game keeps big arrays on the
+** stack, and the Vita's default is far smaller than on a PC. */
+extern "C" {
+	int _newlib_heap_size_user = 256 * 1024 * 1024;
+	unsigned int sceUserMainThreadStackSize = 4 * 1024 * 1024;
+}
 #endif
 
 static bool Has_Game_Data(const char *folder)

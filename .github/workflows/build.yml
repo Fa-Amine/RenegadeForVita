@@ -50,3 +50,9 @@ jobs:
         with:
           name: Renegade-vpk
           path: build-vita/Renegade.vpk
+      # The unstripped program with debug info, kept to decode crash dumps
+      # (.psp2dmp) from this exact build. Not needed to play.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Renegade-elf-for-crash-dumps
+          path: build-vita/renegade
