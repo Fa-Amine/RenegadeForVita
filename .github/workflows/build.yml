@@ -56,3 +56,13 @@ jobs:
         with:
           name: Renegade-elf-for-crash-dumps
           path: build-vita/renegade
+      - name: Decode crash addresses
+        run: |
+          ELF=build-vita/renegade
+          BASE=$(arm-vita-eabi-readelf -lW $ELF | awk '$1=="LOAD"{print $3; exit}')
+          for off in 0x40f34 0x57bbda 0xd97ae 0xaa2ba 0xaa44a 0xb4d96 0x3614c 0x1937fa 0x4ccb9a 0x19393a 0x575b4e 0x575d84 0xad4a2 0x2af24 0x678f4 0x67888 0x2ff4c 0x405278 0x3ecda0 0x3efd7e 0xbbf10 0xbc038; do
+            a=$(printf '0x%x' $(( BASE + off )))
+            echo "== +$off ($a)"
+            arm-vita-eabi-addr2line -f -C -i -e $ELF $a
+          done
+          arm-vita-eabi-objdump -d -C --start-address=$(printf '0x%x' $(( BASE + 0x40f00 ))) --stop-address=$(printf '0x%x' $(( BASE + 0x40f40 ))) $ELF | tail -25
