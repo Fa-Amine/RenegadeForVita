@@ -320,7 +320,7 @@ struct Upload_Timer {
 	~Upload_Timer() { g_gl_stats.upload_seconds += Now_Seconds() - start; g_gl_stats.texture_uploads++; }
 };
 
-#ifdef __vita__
+#if defined(__vita__) && defined(WW_VITA_NATIVE_DXT)
 /* Uploads a DXT texture as it is (see Texture_For). Returns false for any
 ** other format, or a layout the GPU can't take, to use the RGBA path. */
 static bool Upload_Compressed(const WWGLTexture *tex)
@@ -374,12 +374,18 @@ static GLuint Texture_For(const WWGLTexture *tex, UINT *levels_out)
 		** hand them over as they are, every mip level, with no decoding.
 		** That is faster to load and uses a quarter to an eighth of the
 		** memory of decoded RGBA. */
+		/* Off for now: on hardware it left coloured block noise on the menu
+		** background (seen only since this path was added), so DXT is
+		** decoded on the CPU again until the cause is found. Build with
+		** WW_VITA_NATIVE_DXT to try it. */
+#ifdef WW_VITA_NATIVE_DXT
 		if (Upload_Compressed(tex)) {
 			e.version = tex->version;
 			e.levels = tex->level_count;
 			*levels_out = e.levels;
 			return e.id;
 		}
+#endif
 		/* vitaGL ignores the data of smaller mip levels and rebuilds all of
 		** them from level 0 on each call, so upload level 0 only and build
 		** the rest once. */

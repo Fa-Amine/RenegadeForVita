@@ -74,9 +74,9 @@ void Poll_Touch(void)
 	if (touch.reportNum > 0) {
 		/* The panel reports 1920x1088 for the 960x544 screen. */
 		int x = touch.report[0].x / 2, y = touch.report[0].y / 2;
-		/* The game only takes relative mouse movement: move the pointer
-		** from where it was to the finger. */
-		ww_input_mouse_move(x - g_pointer_x, y - g_pointer_y, 0);
+		/* The pointer jumps to the finger (the game's own cursor position
+		** is set from this when it next reads the mouse). */
+		ww_input_mouse_set_position(x, y);
 		g_pointer_x = x;
 		g_pointer_y = y;
 		if (!g_touching) ww_input_mouse_button(0, true);

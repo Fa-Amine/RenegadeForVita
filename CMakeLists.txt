@@ -77,6 +77,7 @@ add_library(platform STATIC
     Code/Platform/src/d3dx8.cpp
     Code/Platform/src/ww_input.cpp
     Code/Platform/src/ww_gamepad.cpp
+    Code/Platform/src/ww_keymap.cpp
     Code/Platform/src/wwwchar.cpp
     Code/Platform/src/registry_ini.cpp
 )
@@ -320,6 +321,9 @@ add_test(NAME audio_mixer_test COMMAND audio_mixer_test WORKING_DIRECTORY ${CMAK
 add_executable(gamepad_test tests/gamepad_test.cpp)
 target_link_libraries(gamepad_test PRIVATE platform)
 add_test(NAME gamepad_test COMMAND gamepad_test)
+add_executable(menu_input_test tests/menu_input_test.cpp)
+target_link_libraries(menu_input_test PRIVATE platform)
+add_test(NAME menu_input_test COMMAND menu_input_test)
 
 # Window and input (only when SDL was found): fake key, mouse and close events
 # reach the game's input queue as DirectInput codes.

@@ -167,9 +167,15 @@ int main(int argc, char **argv)
 	{
 		char log_path[1024];
 		snprintf(log_path, sizeof(log_path), "%s/renegade_log.txt", data_folder);
-		remove(log_path);
-		if (freopen(log_path, "a", stderr) != NULL) setvbuf(stderr, NULL, _IONBF, 0);
-		if (freopen(log_path, "a", stdout) != NULL) setvbuf(stdout, NULL, _IONBF, 0);
+		/* One handle, written (not appended: append mode seeks to the end
+		** before every write, which got slower as the file grew), and
+		** flushed at the end of each line rather than for every piece. */
+		static char log_buffer[8192];
+		if (freopen(log_path, "w", stderr) != NULL) setvbuf(stderr, log_buffer, _IOLBF, sizeof(log_buffer));
+		char out_path[1024];
+		snprintf(out_path, sizeof(out_path), "%s/renegade_stdout.txt", data_folder);
+		static char out_buffer[4096];
+		if (freopen(out_path, "w", stdout) != NULL) setvbuf(stdout, out_buffer, _IOLBF, sizeof(out_buffer));
 		fprintf(stderr, "Renegade for Vita: starting, data folder '%s'.\n", data_folder);
 		WWDebug_Install_Message_Handler(Log_Message_Handler);
 	}
