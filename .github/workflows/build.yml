@@ -56,3 +56,16 @@ jobs:
         with:
           name: Renegade-elf-for-crash-dumps
           path: build-vita/renegade
+      # Decode the addresses from the second hardware crash dump (offsets into
+      # the program's code segment, read from the .psp2dmp).
+      - name: Decode crash addresses
+        run: |
+          ELF=build-vita/renegade
+          BASE=$(arm-vita-eabi-readelf -lW $ELF | awk '$1=="LOAD"{print $3; exit}')
+          echo "code segment vaddr: $BASE"
+          for off in 0x577ea2 0x57b3f6 0x655af8 0x65f938 0x658390 0x658334 0x658328 0x6579de 0x653bcc 0x657bba 0x65622c 0x1dbf26 0x5cd3f6 0x660012 0x7c5f0 0x5cd74e 0x5dd6ba 0x470944 0x5dc288 0xfb224 0x45a91c 0x459cda 0xa5cf4 0xfb05e 0x7a9c0 0xfb5e2 0x10927c 0x1093ac 0x53280 0x74852 0x61e428; do
+            a=$(printf '0x%x' $(( BASE + off )))
+            echo "== +$off ($a)"
+            arm-vita-eabi-addr2line -f -C -i -e $ELF $a
+          done
+          arm-vita-eabi-objdump -d -C --start-address=$(printf '0x%x' $(( BASE + 0x577e60 ))) --stop-address=$(printf '0x%x' $(( BASE + 0x577eb0 ))) $ELF | tail -40
