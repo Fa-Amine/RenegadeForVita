@@ -723,7 +723,7 @@ unsigned short FirewallHelperClass::Get_Mangler_Response(unsigned long packet_id
 				/*
 				** We got a mangler packet, see if it's the one we are looking for.
 				*/
-#ifdef WWDEBUG
+#if defined(WWDEBUG) || defined(WW_ALWAYS_LOG)
 				int original_port = packet->Packet.ManglerData.OriginalPortNumber;
 #endif //WWDEBUG
 				id = packet->GHeader.Header.PacketID;

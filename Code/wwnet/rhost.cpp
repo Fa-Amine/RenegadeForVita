@@ -589,7 +589,7 @@ void cRemoteHost::Dam_The_Flood(void)
 			// a 33600 modem.
 			//
 			if (MaximumBps > 30000) {
-#ifdef WWDEBUG
+#if defined(WWDEBUG) || defined(WW_ALWAYS_LOG)
 				int old_bps = MaximumBps;
 #endif //WWDEBUG
 				if (MaximumBps > 100000) {
