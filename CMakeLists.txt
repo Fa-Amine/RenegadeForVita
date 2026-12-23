@@ -19,6 +19,8 @@ if(VITA OR CMAKE_C_COMPILER MATCHES "arm-vita-eabi")
     # Debug info in the ELF only (the installed eboot.bin leaves it out), so
     # a Vita crash dump can be turned into file and line numbers.
     add_compile_options(-g)
+    # Keep the game's own progress messages in the log file (no debug checks).
+    add_compile_definitions(WW_ALWAYS_LOG)
 else()
     set(RENEGADE_VITA OFF)
 endif()

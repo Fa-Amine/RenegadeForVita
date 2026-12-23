@@ -21,6 +21,7 @@
 #include "Except.h"
 #include "win.h"
 #include "ww_window.h"
+#include "wwdebug.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -83,6 +84,22 @@ static void *Quit_Timer(void *arg)
 extern "C" {
 	int _newlib_heap_size_user = 256 * 1024 * 1024;
 	unsigned int sceUserMainThreadStackSize = 4 * 1024 * 1024;
+}
+#endif
+
+#ifdef __vita__
+/* The game's own progress messages (WWDEBUG_SAY), written to the log file.
+** Capped so a message sent every frame can't fill the memory card. */
+static void Log_Message_Handler(DebugType type, const char *message)
+{
+	static unsigned long written = 0;
+	const unsigned long limit = 4ul * 1024 * 1024;
+	if (written > limit) return;
+	written += (unsigned long)strlen(message);
+	if (written > limit) { fputs("\n[log limit reached, further messages dropped]\n", stderr); return; }
+	if (type == WWDEBUG_TYPE_WARNING) fputs("Warning: ", stderr);
+	else if (type == WWDEBUG_TYPE_ERROR) fputs("Error: ", stderr);
+	fputs(message, stderr);
 }
 #endif
 
@@ -153,6 +170,7 @@ int main(int argc, char **argv)
 		if (freopen(log_path, "a", stderr) != NULL) setvbuf(stderr, NULL, _IONBF, 0);
 		if (freopen(log_path, "a", stdout) != NULL) setvbuf(stdout, NULL, _IONBF, 0);
 		fprintf(stderr, "Renegade for Vita: starting, data folder '%s'.\n", data_folder);
+		WWDebug_Install_Message_Handler(Log_Message_Handler);
 	}
 #else
 	if (data_folder == NULL || data_folder[0] == 0) data_folder = ".";
