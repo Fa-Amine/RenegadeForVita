@@ -22,7 +22,32 @@ DWORD GetTickCount(void) { return (DWORD)(ww_now_us() / 1000ull); }
 
 void Sleep(DWORD milliseconds) { usleep((useconds_t)milliseconds * 1000u); }
 
-void OutputDebugString(const char *text) { if (text) fputs(text, stderr); }
+/* The game's debug messages. On the Vita they go to the log file, each line
+** starting with the seconds since start, to see where loading time goes. */
+void OutputDebugString(const char *text)
+{
+	if (!text) return;
+#ifdef __vita__
+	static bool line_start = true;
+	static double t0 = -1;
+	for (const char *p = text; *p; ) {
+		if (line_start) {
+			struct timespec ts;
+			clock_gettime(CLOCK_MONOTONIC, &ts);
+			double now = (double)ts.tv_sec + ts.tv_nsec / 1e9;
+			if (t0 < 0) t0 = now;
+			fprintf(stderr, "[%7.2f] ", now - t0);
+		}
+		const char *nl = strchr(p, '\n');
+		size_t n = nl ? (size_t)(nl - p) + 1 : strlen(p);
+		fwrite(p, 1, n, stderr);
+		line_start = nl != NULL;
+		p += n;
+	}
+#else
+	fputs(text, stderr);
+#endif
+}
 
 BOOL QueryPerformanceCounter(LARGE_INTEGER *count)
 {

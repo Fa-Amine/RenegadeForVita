@@ -48,6 +48,10 @@ struct WWGamepadState {
 void ww_gamepad_update(const WWGamepadState *state, float seconds);
 /* Releases every key and button the pad is holding (pad unplugged, focus lost). */
 void ww_gamepad_release_all(void);
+/* Menus: the game calls this every frame with whether a menu (dialog) is
+** open. In menus the d-pad steps through items, cross selects, circle goes
+** back and both sticks move the cursor. */
+void ww_gamepad_set_menu_mode(bool menu);
 /* Look speed in mouse pixels per second at full stick (default 900). */
 void ww_gamepad_set_look_speed(float pixels_per_second);
 

@@ -36,6 +36,9 @@
 
 
 #include "dialogmgr.h"
+#ifdef _UNIX
+#include "ww_gamepad.h"
+#endif
 #include "dialogbase.h"
 #include "childdialog.h"
 #include "dx8wrapper.h"
@@ -427,6 +430,12 @@ DialogMgrClass::On_Frame_Update (void)
 		IsInMenuMode = false;
 		Input->Exit_Menu_Mode ();
 	}
+
+#ifdef _UNIX
+	// port: tell the gamepad layer whether a menu is up, so the d-pad and
+	// buttons drive the menu instead of the soldier.
+	ww_gamepad_set_menu_mode (DialogList.Count () > 0);
+#endif
 
 	return ;
 }

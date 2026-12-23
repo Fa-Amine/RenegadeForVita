@@ -338,6 +338,10 @@ static bool Upload_Compressed(const WWGLTexture *tex)
 	for (UINT i = 0; i < tex->level_count; ++i) {
 		const WWGLTextureLevel &lv = tex->levels[i];
 		if (lv.format != tex->levels[0].format || lv.data == NULL) return i > 0;
+		/* Levels under one 4x4 block: leave them out (vitaGL stores
+		** compressed levels in whole blocks), the GPU uses the smallest
+		** one it has. */
+		if (i > 0 && (lv.width < 4 || lv.height < 4)) break;
 		const UINT row_bytes = ((lv.width + 3) / 4) * block_bytes;
 		const UINT rows = (lv.height + 3) / 4;
 		const BYTE *data = lv.data;
@@ -538,7 +542,7 @@ void ww_gl_present(void)
 		double span = now - last_report;
 		double f = (double)g_gl_stats.frames;
 		fprintf(stderr, "[perf] %.1f fps | per frame: %.1f ms total, %.1f ms in %.0f draw calls, %.1f ms waiting for the GPU (swap), "
-			"%.0f KB colour copies | textures uploaded: %u in %.2f s\n",
+			"%.0f KB vertex copies | textures uploaded: %u in %.2f s\n",
 			f / span, 1000.0 * span / f, 1000.0 * g_gl_stats.draw_seconds / f, g_gl_stats.draws / f,
 			1000.0 * g_gl_stats.swap_seconds / f, g_gl_stats.swizzled_bytes / 1024.0 / f,
 			g_gl_stats.texture_uploads, g_gl_stats.upload_seconds);
@@ -1079,38 +1083,58 @@ void ww_gl_draw(const WWGLDrawState &s)
 	** gives the same result without rewriting the indices. */
 	const BYTE *base = s.vertices + (size_t)s.base_vertex * s.stride;
 #ifdef __vita__
-	/* vitaGL can't read B,G,R,A vertex colours (glColorPointer rejects
-	** GL_BGRA, and the draw then used stale colours: flat green and blue
-	** blocks in the menu). Copy the vertices this draw uses and swap the
-	** red and blue bytes. */
-	static std::vector<BYTE> swizzled;
+	/* vitaGL copies client vertex arrays for every draw, from vertex 0 up to
+	** the highest index used, so a small piece of a large shared buffer
+	** costs the whole buffer. Copy only the vertices this draw uses (lowest
+	** to highest index) and renumber the indices to match. The copy is also
+	** where vertex colours get their red and blue swapped: vitaGL can't read
+	** Direct3D's B,G,R,A order (glColorPointer rejects GL_BGRA). */
+	static std::vector<BYTE> vertex_copy;
+	static std::vector<WORD> index_copy;
+	static std::vector<UINT> index_copy32;
+	UINT first = 0xFFFFFFFFu, last = 0;
+	if (s.indices) {
+		for (UINT i = 0; i < count; ++i) {
+			UINT v = s.indices_32bit ? ((const UINT *)s.indices)[s.start + i]
+			                         : ((const WORD *)s.indices)[s.start + i];
+			if (v > last) last = v;
+			if (v < first) first = v;
+		}
+	} else {
+		first = s.start;
+		last = s.start + count - 1;
+	}
+	if (first > last) first = last;
+	const UINT used = last - first + 1;
+	const size_t bytes = (size_t)used * s.stride;
+	if (vertex_copy.size() < bytes) vertex_copy.resize(bytes);
+	memcpy(&vertex_copy[0], base + (size_t)first * s.stride, bytes);
 	if (layout.diffuse >= 0) {
-		/* Only the vertices between the lowest and highest index used: the
-		** engine draws small pieces of large shared vertex buffers. */
-		UINT first = 0xFFFFFFFFu, last = 0;
-		if (s.indices) {
+		for (BYTE *c = &vertex_copy[0] + layout.diffuse; c < &vertex_copy[0] + bytes; c += s.stride) {
+			BYTE t = c[0]; c[0] = c[2]; c[2] = t;
+		}
+	}
+	g_gl_stats.swizzled_bytes += bytes;
+	Bind_Vertex_Arrays(s, layout, &vertex_copy[0]);
+
+	if (s.indices) {
+		if (used <= 65536) {
+			if (index_copy.size() < count) index_copy.resize(count);
 			for (UINT i = 0; i < count; ++i) {
 				UINT v = s.indices_32bit ? ((const UINT *)s.indices)[s.start + i]
 				                         : ((const WORD *)s.indices)[s.start + i];
-				if (v > last) last = v;
-				if (v < first) first = v;
+				index_copy[i] = (WORD)(v - first);
 			}
+			glDrawElements(mode, (GLsizei)count, GL_UNSIGNED_SHORT, &index_copy[0]);
 		} else {
-			first = s.start;
-			last = s.start + count - 1;
+			if (index_copy32.size() < count) index_copy32.resize(count);
+			for (UINT i = 0; i < count; ++i) index_copy32[i] = ((const UINT *)s.indices)[s.start + i] - first;
+			glDrawElements(mode, (GLsizei)count, GL_UNSIGNED_INT, &index_copy32[0]);
 		}
-		if (first > last) first = last;
-		const size_t bytes = ((size_t)(last - first) + 1) * s.stride;
-		if (swizzled.size() < bytes) swizzled.resize(bytes);
-		memcpy(&swizzled[0], base + (size_t)first * s.stride, bytes);
-		for (BYTE *c = &swizzled[0] + layout.diffuse; c < &swizzled[0] + bytes; c += s.stride) {
-			BYTE t = c[0]; c[0] = c[2]; c[2] = t;
-		}
-		g_gl_stats.swizzled_bytes += bytes;
-		/* Point the arrays so that index 'first' lands on the copy's start. */
-		base = &swizzled[0] - (ptrdiff_t)first * (ptrdiff_t)s.stride;
+	} else {
+		glDrawArrays(mode, 0, (GLsizei)count);
 	}
-#endif
+#else
 	Bind_Vertex_Arrays(s, layout, base);
 
 	if (s.indices) {
@@ -1122,4 +1146,5 @@ void ww_gl_draw(const WWGLDrawState &s)
 	} else {
 		glDrawArrays(mode, (GLint)s.start, (GLsizei)count);
 	}
+#endif
 }
