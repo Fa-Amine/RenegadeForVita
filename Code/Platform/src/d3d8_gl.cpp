@@ -48,7 +48,10 @@ static inline void glLightf(GLenum light, GLenum pname, GLfloat value) { glLight
 #include <GL/gl.h>
 #include <GL/glext.h>
 #endif
+#include <stdio.h>
 #include <string.h>
+#include <time.h>
+#include <stddef.h>
 #include <math.h>
 #include <map>
 #include <vector>
@@ -289,6 +292,19 @@ struct GLTextureEntry {
 };
 static std::map<const void *, GLTextureEntry> g_textures;
 
+/* Counters for the Vita's performance log line (see ww_gl_present). */
+static struct {
+	unsigned frames, texture_uploads;
+	double draws, draw_seconds, swap_seconds, upload_seconds, swizzled_bytes;
+} g_gl_stats;
+
+static double Now_Seconds(void)
+{
+	struct timespec ts;
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return (double)ts.tv_sec + ts.tv_nsec / 1e9;
+}
+
 void ww_gl_forget_texture(const void *key)
 {
 	std::map<const void *, GLTextureEntry>::iterator it = g_textures.find(key);
@@ -296,6 +312,47 @@ void ww_gl_forget_texture(const void *key)
 	if (ww_gl_active()) glDeleteTextures(1, &it->second.id);
 	g_textures.erase(it);
 }
+
+/* Adds the time of one texture upload to the counters. */
+struct Upload_Timer {
+	double start;
+	Upload_Timer() : start(Now_Seconds()) {}
+	~Upload_Timer() { g_gl_stats.upload_seconds += Now_Seconds() - start; g_gl_stats.texture_uploads++; }
+};
+
+#ifdef __vita__
+/* Uploads a DXT texture as it is (see Texture_For). Returns false for any
+** other format, or a layout the GPU can't take, to use the RGBA path. */
+static bool Upload_Compressed(const WWGLTexture *tex)
+{
+	if (tex->level_count == 0) return false;
+	GLenum gl_format;
+	UINT block_bytes = 16;
+	switch (tex->levels[0].format) {
+	case D3DFMT_DXT1: gl_format = GL_COMPRESSED_RGBA_S3TC_DXT1_EXT; block_bytes = 8; break;
+	case D3DFMT_DXT2: case D3DFMT_DXT3: gl_format = GL_COMPRESSED_RGBA_S3TC_DXT3_EXT; break;
+	case D3DFMT_DXT4: case D3DFMT_DXT5: gl_format = GL_COMPRESSED_RGBA_S3TC_DXT5_EXT; break;
+	default: return false;
+	}
+	std::vector<unsigned char> packed;
+	for (UINT i = 0; i < tex->level_count; ++i) {
+		const WWGLTextureLevel &lv = tex->levels[i];
+		if (lv.format != tex->levels[0].format || lv.data == NULL) return i > 0;
+		const UINT row_bytes = ((lv.width + 3) / 4) * block_bytes;
+		const UINT rows = (lv.height + 3) / 4;
+		const BYTE *data = lv.data;
+		if (lv.pitch != row_bytes) {
+			/* Rows are padded: copy them tightly packed. */
+			packed.resize((size_t)row_bytes * rows);
+			for (UINT r = 0; r < rows; ++r) memcpy(&packed[(size_t)r * row_bytes], lv.data + (size_t)r * lv.pitch, row_bytes);
+			data = &packed[0];
+		}
+		glCompressedTexImage2D(GL_TEXTURE_2D, (GLint)i, gl_format, (GLsizei)lv.width, (GLsizei)lv.height, 0,
+		                       (GLsizei)(row_bytes * rows), data);
+	}
+	return true;
+}
+#endif
 
 static GLuint Texture_For(const WWGLTexture *tex, UINT *levels_out)
 {
@@ -306,8 +363,19 @@ static GLuint Texture_For(const WWGLTexture *tex, UINT *levels_out)
 	}
 	glBindTexture(GL_TEXTURE_2D, e.id);
 	if (e.version != tex->version) {
+		Upload_Timer timer;
 		std::vector<unsigned char> rgba;
 #ifdef __vita__
+		/* The Vita's GPU reads DXT (S3TC) textures directly, as the PC did:
+		** hand them over as they are, every mip level, with no decoding.
+		** That is faster to load and uses a quarter to an eighth of the
+		** memory of decoded RGBA. */
+		if (Upload_Compressed(tex)) {
+			e.version = tex->version;
+			e.levels = tex->level_count;
+			*levels_out = e.levels;
+			return e.id;
+		}
 		/* vitaGL ignores the data of smaller mip levels and rebuilds all of
 		** them from level 0 on each call, so upload level 0 only and build
 		** the rest once. */
@@ -456,7 +524,28 @@ void ww_gl_clear(const D3DVIEWPORT8 &vp, UINT target_height, DWORD rect_count, c
 void ww_gl_present(void)
 {
 	if (!ww_gl_active()) return;
+	double t0 = Now_Seconds();
 	ww_window_swap();
+	g_gl_stats.swap_seconds += Now_Seconds() - t0;
+	g_gl_stats.frames++;
+#ifdef __vita__
+	/* Every 5 seconds, write where the frame time goes to the log, so slow
+	** scenes can be measured on the console itself. */
+	static double last_report = 0;
+	double now = Now_Seconds();
+	if (last_report == 0) last_report = now;
+	if (now - last_report >= 5.0 && g_gl_stats.frames > 0) {
+		double span = now - last_report;
+		double f = (double)g_gl_stats.frames;
+		fprintf(stderr, "[perf] %.1f fps | per frame: %.1f ms total, %.1f ms in %.0f draw calls, %.1f ms waiting for the GPU (swap), "
+			"%.0f KB colour copies | textures uploaded: %u in %.2f s\n",
+			f / span, 1000.0 * span / f, 1000.0 * g_gl_stats.draw_seconds / f, g_gl_stats.draws / f,
+			1000.0 * g_gl_stats.swap_seconds / f, g_gl_stats.swizzled_bytes / 1024.0 / f,
+			g_gl_stats.texture_uploads, g_gl_stats.upload_seconds);
+		memset(&g_gl_stats, 0, sizeof(g_gl_stats));
+		last_report = now;
+	}
+#endif
 }
 
 /* ------------------------------------------------------------------------ */
@@ -957,10 +1046,17 @@ static bool Primitive(D3DPRIMITIVETYPE type, UINT count, GLenum *mode, UINT *ind
 	}
 }
 
+struct Draw_Timer {
+	double start;
+	Draw_Timer() : start(Now_Seconds()) {}
+	~Draw_Timer() { g_gl_stats.draw_seconds += Now_Seconds() - start; g_gl_stats.draws += 1; }
+};
+
 void ww_gl_draw(const WWGLDrawState &s)
 {
 	if (!ww_gl_active() || s.vertices == NULL || s.primitive_count == 0) return;
 	Init_Once();
+	Draw_Timer timer;
 
 	GLenum mode;
 	UINT count;
@@ -989,23 +1085,30 @@ void ww_gl_draw(const WWGLDrawState &s)
 	** red and blue bytes. */
 	static std::vector<BYTE> swizzled;
 	if (layout.diffuse >= 0) {
-		UINT last = 0;
+		/* Only the vertices between the lowest and highest index used: the
+		** engine draws small pieces of large shared vertex buffers. */
+		UINT first = 0xFFFFFFFFu, last = 0;
 		if (s.indices) {
 			for (UINT i = 0; i < count; ++i) {
 				UINT v = s.indices_32bit ? ((const UINT *)s.indices)[s.start + i]
 				                         : ((const WORD *)s.indices)[s.start + i];
 				if (v > last) last = v;
+				if (v < first) first = v;
 			}
 		} else {
+			first = s.start;
 			last = s.start + count - 1;
 		}
-		const size_t bytes = ((size_t)last + 1) * s.stride;
+		if (first > last) first = last;
+		const size_t bytes = ((size_t)(last - first) + 1) * s.stride;
 		if (swizzled.size() < bytes) swizzled.resize(bytes);
-		memcpy(&swizzled[0], base, bytes);
+		memcpy(&swizzled[0], base + (size_t)first * s.stride, bytes);
 		for (BYTE *c = &swizzled[0] + layout.diffuse; c < &swizzled[0] + bytes; c += s.stride) {
 			BYTE t = c[0]; c[0] = c[2]; c[2] = t;
 		}
-		base = &swizzled[0];
+		g_gl_stats.swizzled_bytes += bytes;
+		/* Point the arrays so that index 'first' lands on the copy's start. */
+		base = &swizzled[0] - (ptrdiff_t)first * (ptrdiff_t)s.stride;
 	}
 #endif
 	Bind_Vertex_Arrays(s, layout, base);

@@ -28,6 +28,7 @@
 #include <unistd.h>
 #include <sys/stat.h>
 #include <signal.h>
+#include <time.h>
 #ifndef __vita__
 #include <execinfo.h>
 #endif
@@ -97,6 +98,16 @@ static void Log_Message_Handler(DebugType type, const char *message)
 	if (written > limit) return;
 	written += (unsigned long)strlen(message);
 	if (written > limit) { fputs("\n[log limit reached, further messages dropped]\n", stderr); return; }
+	/* Seconds since start, to see where loading time goes. */
+	static bool line_start = true;
+	if (line_start) {
+		struct timespec ts;
+		clock_gettime(CLOCK_MONOTONIC, &ts);
+		static double t0 = (double)ts.tv_sec + ts.tv_nsec / 1e9;
+		fprintf(stderr, "[%7.2f] ", (double)ts.tv_sec + ts.tv_nsec / 1e9 - t0);
+	}
+	size_t len = strlen(message);
+	line_start = len > 0 && message[len - 1] == '\n';
 	if (type == WWDEBUG_TYPE_WARNING) fputs("Warning: ", stderr);
 	else if (type == WWDEBUG_TYPE_ERROR) fputs("Error: ", stderr);
 	fputs(message, stderr);
@@ -183,7 +194,17 @@ int main(int argc, char **argv)
 			"the one that contains data/always.dat.\n", data_folder);
 		return 2;
 	}
+#ifdef __vita__
+	/* With a trailing slash: the Vita's C library joins relative paths to
+	** the current folder as-is in some calls, and without it a folder
+	** "renegadedata" appeared next to "data". */
+	char cwd_path[1024];
+	snprintf(cwd_path, sizeof(cwd_path), "%s%s", data_folder,
+		data_folder[strlen(data_folder) - 1] == '/' ? "" : "/");
+	if (chdir(cwd_path) != 0) {
+#else
 	if (chdir(data_folder) != 0) {
+#endif
 		fprintf(stderr, "Renegade: cannot enter '%s'.\n", data_folder);
 		return 2;
 	}
