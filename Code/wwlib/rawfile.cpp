@@ -456,6 +456,14 @@ int RawFileClass::Open(int rights)
 				break;
 		}
 
+#if defined(_UNIX) && defined(__vita__)
+		/*
+		**	port: the Vita's memory card is slow with many small reads, and
+		**	newlib's default stdio buffer is only 1 KB. Read in 64 KB blocks.
+		*/
+		if (Handle != NULL) setvbuf((FILE *)Handle, NULL, _IOFBF, 64 * 1024);
+#endif
+
 		/*
 		**	Biased files must be positioned past the bias start position.
 		*/
