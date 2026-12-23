@@ -307,12 +307,23 @@ static GLuint Texture_For(const WWGLTexture *tex, UINT *levels_out)
 	glBindTexture(GL_TEXTURE_2D, e.id);
 	if (e.version != tex->version) {
 		std::vector<unsigned char> rgba;
-		for (UINT i = 0; i < tex->level_count; ++i) {
+#ifdef __vita__
+		/* vitaGL ignores the data of smaller mip levels and rebuilds all of
+		** them from level 0 on each call, so upload level 0 only and build
+		** the rest once. */
+		const UINT upload_levels = tex->level_count ? 1 : 0;
+#else
+		const UINT upload_levels = tex->level_count;
+#endif
+		for (UINT i = 0; i < upload_levels; ++i) {
 			const WWGLTextureLevel &lv = tex->levels[i];
 			To_RGBA(lv, rgba);
 			glTexImage2D(GL_TEXTURE_2D, (GLint)i, GL_RGBA, (GLsizei)lv.width, (GLsizei)lv.height, 0,
 			             GL_RGBA, GL_UNSIGNED_BYTE, rgba.empty() ? NULL : &rgba[0]);
 		}
+#ifdef __vita__
+		if (tex->level_count > 1) glGenerateMipmap(GL_TEXTURE_2D);
+#endif
 #ifdef GL_TEXTURE_MAX_LEVEL
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, (GLint)(tex->level_count ? tex->level_count - 1 : 0));
 #endif
@@ -906,7 +917,11 @@ static void Bind_Vertex_Arrays(const WWGLDrawState &s, const VertexLayout &l, co
 
 	if (l.diffuse >= 0) {
 		glEnableClientState(GL_COLOR_ARRAY);
+#ifdef __vita__
+		glColorPointer(4, GL_UNSIGNED_BYTE, (GLsizei)s.stride, base + l.diffuse);  /* swapped to R,G,B,A in ww_gl_draw */
+#else
 		glColorPointer(GL_BGRA, GL_UNSIGNED_BYTE, (GLsizei)s.stride, base + l.diffuse);
+#endif
 	} else {
 		glDisableClientState(GL_COLOR_ARRAY);
 		glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
@@ -967,6 +982,32 @@ void ww_gl_draw(const WWGLDrawState &s)
 	/* base_vertex is added to every index; folding it into the array start
 	** gives the same result without rewriting the indices. */
 	const BYTE *base = s.vertices + (size_t)s.base_vertex * s.stride;
+#ifdef __vita__
+	/* vitaGL can't read B,G,R,A vertex colours (glColorPointer rejects
+	** GL_BGRA, and the draw then used stale colours: flat green and blue
+	** blocks in the menu). Copy the vertices this draw uses and swap the
+	** red and blue bytes. */
+	static std::vector<BYTE> swizzled;
+	if (layout.diffuse >= 0) {
+		UINT last = 0;
+		if (s.indices) {
+			for (UINT i = 0; i < count; ++i) {
+				UINT v = s.indices_32bit ? ((const UINT *)s.indices)[s.start + i]
+				                         : ((const WORD *)s.indices)[s.start + i];
+				if (v > last) last = v;
+			}
+		} else {
+			last = s.start + count - 1;
+		}
+		const size_t bytes = ((size_t)last + 1) * s.stride;
+		if (swizzled.size() < bytes) swizzled.resize(bytes);
+		memcpy(&swizzled[0], base, bytes);
+		for (BYTE *c = &swizzled[0] + layout.diffuse; c < &swizzled[0] + bytes; c += s.stride) {
+			BYTE t = c[0]; c[0] = c[2]; c[2] = t;
+		}
+		base = &swizzled[0];
+	}
+#endif
 	Bind_Vertex_Arrays(s, layout, base);
 
 	if (s.indices) {

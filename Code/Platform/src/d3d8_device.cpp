@@ -964,6 +964,11 @@ private:
 		ww_get_window_size(&w, &h);
 		if (m_pp.BackBufferWidth == 0) m_pp.BackBufferWidth = (UINT)w;
 		if (m_pp.BackBufferHeight == 0) m_pp.BackBufferHeight = (UINT)h;
+#ifdef __vita__
+		/* The Vita draws straight to its 960x544 screen. */
+		m_pp.BackBufferWidth = 960;
+		m_pp.BackBufferHeight = 544;
+#endif
 		if (m_pp.BackBufferFormat == D3DFMT_UNKNOWN) m_pp.BackBufferFormat = D3DFMT_X8R8G8B8;
 		if (m_pp.BackBufferCount == 0) m_pp.BackBufferCount = 1;
 		ww_set_window_size((int)m_pp.BackBufferWidth, (int)m_pp.BackBufferHeight);
