@@ -53,6 +53,10 @@ static inline void glLightf(GLenum light, GLenum pname, GLfloat value) { glLight
 #include <time.h>
 #include <stddef.h>
 #include <math.h>
+#ifdef __vita__
+#include <malloc.h>
+extern "C" int _newlib_heap_size_user;	/* port_main.cpp */
+#endif
 #include <map>
 #include <vector>
 
@@ -345,6 +349,29 @@ void ww_gl_forget_buffer(const void *key)
 	g_buffers.erase(it);
 }
 
+bool ww_gl_memory_plentiful(void)
+{
+#ifdef __vita__
+	/* Checked at most once a second. Plenty = 48 MB free both in the
+	** graphics memory vitaGL hands out and in the C heap (which holds the
+	** game's own copy of every texture). */
+	static double last_check = 0;
+	static bool plentiful = true;
+	double now = Now_Seconds();
+	if (now - last_check >= 1.0) {
+		last_check = now;
+		const size_t MARGIN = 48u * 1024 * 1024;
+		struct mallinfo mi = mallinfo();
+		size_t heap_free = (size_t)_newlib_heap_size_user > (size_t)mi.uordblks
+			? (size_t)_newlib_heap_size_user - (size_t)mi.uordblks : 0;
+		plentiful = vglMemFree(VGL_MEM_ALL) > MARGIN && heap_free > MARGIN;
+	}
+	return plentiful;
+#else
+	return false;
+#endif
+}
+
 /* Adds the time of one texture upload to the counters. */
 struct Upload_Timer {
 	double start;
@@ -615,6 +642,12 @@ void ww_gl_present(void)
 			g_gl_stats.texture_uploads, g_gl_stats.upload_seconds,
 			1000.0 * worst.total, 1000.0 * worst.draw, 1000.0 * worst.swap, 1000.0 * worst.upload,
 			1000.0 * (worst.total - worst.draw - worst.swap - worst.upload), slow_frames);
+		{
+			struct mallinfo mi = mallinfo();
+			fprintf(stderr, "[mem] free: %.0f MB graphics, %.0f MB heap\n",
+				vglMemFree(VGL_MEM_ALL) / 1048576.0,
+				((double)_newlib_heap_size_user - (double)mi.uordblks) / 1048576.0);
+		}
 		fflush(stderr);
 		memset(&g_gl_stats, 0, sizeof(g_gl_stats));
 		memset(&worst, 0, sizeof(worst));

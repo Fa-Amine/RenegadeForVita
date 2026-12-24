@@ -76,6 +76,10 @@ void ww_gl_draw(const WWGLDrawState &state);
 void ww_gl_present(void);
 /* The device calls this when a texture is destroyed. */
 void ww_gl_forget_texture(const void *key);
+/* True while there is plenty of free memory (Vita), so textures the
+** game hasn't drawn for a while can stay loaded instead of being freed and
+** loaded again when they come back into view. Always false elsewhere. */
+bool ww_gl_memory_plentiful(void);
 /* ... and when a vertex or index buffer is destroyed. */
 void ww_gl_forget_buffer(const void *key);
 

@@ -36,6 +36,9 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "texture.h"
+#ifdef __vita__
+bool ww_gl_memory_plentiful(void);	// Platform/src/d3d8_gl.cpp
+#endif
 
 #include <d3d8.h>
 #include <stdio.h>
@@ -376,6 +379,13 @@ TextureClass::~TextureClass(void)
 
 void TextureClass::Invalidate_Old_Unused_Textures(unsigned invalidation_time_override)
 {
+#ifdef __vita__
+	// port: textures not drawn for 20 s were freed every frame and loaded
+	// again (from the memory card, decoded and uploaded) when they came back
+	// into view: short freezes when turning around and a long one when
+	// leaving the pause menu. Keep them while memory is plentiful.
+	if (invalidation_time_override == 0 && ww_gl_memory_plentiful()) return;
+#endif
 	unsigned synctime=WW3D::Get_Sync_Time();
 	HashTemplateIterator<StringClass,TextureClass*> ite(WW3DAssetManager::Get_Instance()->Texture_Hash());
 	// Loop through all the textures in the manager
