@@ -9,7 +9,7 @@
 ** see ww_controls.h.
 **
 **   left stick     move (W A S D)          right stick   look (mouse)
-**   R / R2         fire (left mouse)       L / L2        alt fire (right mouse)
+**   R / R2         fire (left mouse)       L / L2        aim: lock onto target
 **   cross / A      jump (Space)            circle / B    crouch (C)
 **   square / X     reload (R)              triangle / Y  use / action (E)
 **   d-pad up/down  next / previous weapon (mouse wheel)
@@ -65,5 +65,7 @@ void ww_gamepad_set_look_speed(float pixels_per_second);
 bool ww_gamepad_in_menu(void);
 bool ww_gamepad_look_active(void);
 bool ww_gamepad_aiming(void);
+/* Whether a button set to "Aim (lock onto target)" is held (L by default). */
+bool ww_gamepad_aim_held(void);
 
 #endif

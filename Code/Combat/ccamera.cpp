@@ -1562,31 +1562,36 @@ void	CCameraClass::Handle_Input( void )
 **
 ** Only enemies that are alive, within the weapon's range, near the
 ** crosshair and not behind a wall count. The strength (off, light,
-** standard, strong) is set in the Controls menu (ww_controls.h). On PC it
-** only acts while the gamepad's look stick is in use, never for the mouse.
+** standard, strong) is set in the Controls menu (ww_controls.h). Holding
+** the Aim button (L by default) locks onto the nearest such enemy within a
+** wide cone. On PC it only acts while the gamepad is in use, never for the
+** mouse.
 */
 void CCameraClass::Port_Aim_Assist( float & turn_amount, float & tilt_amount, float dt, float zoom_scale )
 {
 	const WWControlSettings * cfg = ww_controls();
 	int level = cfg->aim_assist;
-	if ( level <= 0 || level > 3 || COMBAT_STAR == NULL || dt <= 0 || ww_gamepad_in_menu() ) {
+	if ( level < 0 || level > 3 ) level = 2;
+	// Holding the Aim button (L by default) locks on even with the assist off.
+	bool lock_on = ww_gamepad_aim_held();
+	if ( ( level == 0 && !lock_on ) || COMBAT_STAR == NULL || dt <= 0 || ww_gamepad_in_menu() ) {
 		return;
 	}
 #ifndef __vita__
-	if ( !ww_gamepad_look_active() ) {
+	if ( !ww_gamepad_look_active() && !lock_on ) {
 		return;
 	}
 #endif
-	static const float SLOWDOWN[4]	= { 0, 0.30f, 0.45f, 0.60f };	// look speed removed at the centre
-	static const float PULL[4]			= { 0, 1.5f, 3.0f, 4.5f };		// share of the gap closed per second
-	static const float CONE_DEG[4]	= { 0, 2.5f, 4.0f, 5.5f };		// help reaches this far past the target's edge
+	static const float SLOWDOWN[4]	= { 0, 0.40f, 0.55f, 0.70f };	// look speed removed at the centre
+	static const float PULL[4]			= { 0, 3.0f, 5.0f, 8.0f };		// share of the gap closed per second
+	static const float CONE_DEG[4]	= { 0, 3.0f, 5.0f, 7.0f };		// help reaches this far past the target's edge
+	const float LOCK_PULL				= 14.0f;	// Aim button: reaches the target in a few frames
+	const float LOCK_CONE_DEG			= 18.0f;
 
 	Vector3 cam = Get_Transform().Get_Translation();
-	float range = 150.0f;
-	WeaponClass * weapon = COMBAT_STAR->Get_Weapon();
-	if ( weapon != NULL && weapon->Get_Range() > 1.0f ) {
-		range = WWMath::Min( weapon->Get_Range(), 300.0f );
-	}
+	// Not limited to the weapon's range: the training targets stand past the
+	// pistol's 50 m, and a player still wants help aiming there.
+	const float range = 250.0f;
 	VehicleGameObj * own_vehicle = COMBAT_STAR->Get_Vehicle();
 	float view_tilt = CurrentProfile->ViewTilt;
 	// Zoomed in, the same angle covers more of the screen: shrink the cone.
@@ -1599,7 +1604,13 @@ void CCameraClass::Port_Aim_Assist( float & turn_amount, float & tilt_amount, fl
 	for ( node = GameObjManager::Get_Smart_Game_Obj_List()->Head(); node; node = node->Next() ) {
 		SmartGameObj * obj = node->Data();
 		if ( obj == NULL || obj == COMBAT_STAR || (PhysicalGameObj *)obj == (PhysicalGameObj *)own_vehicle ) continue;
-		if ( !COMBAT_STAR->Is_Enemy( obj ) ) continue;
+		if ( !obj->Is_Targetable() || obj->Is_Stealthed() ) continue;
+		// Enemies, plus soldiers of no side at all (the training range's
+		// targets, which the first test showed are not "enemies"). Empty
+		// vehicles have no side either, so they are left out.
+		if ( !COMBAT_STAR->Is_Enemy( obj ) ) {
+			if ( obj->As_SoldierGameObj() == NULL || obj->Get_Player_Type() == COMBAT_STAR->Get_Player_Type() ) continue;
+		}
 		if ( obj->Get_Defense_Object()->Get_Health() <= 0 ) continue;
 		Vector3 point = obj->Get_Bullseye_Position();
 		Vector3 diff = cam - point;
@@ -1613,7 +1624,8 @@ void CCameraClass::Port_Aim_Assist( float & turn_amount, float & tilt_amount, fl
 		while ( dh < -WWMATH_PI ) dh += 2 * WWMATH_PI;
 		float dtilt = want_tilt - Tilt;
 		float size = obj->As_VehicleGameObj() ? 2.5f : 0.9f;
-		float cone = ( WWMath::Atan2( size, dist ) + DEG_TO_RADF( CONE_DEG[ level ] ) ) * cone_scale;
+		float extra = lock_on ? LOCK_CONE_DEG : CONE_DEG[ level ];
+		float cone = ( WWMath::Atan2( size, dist ) + DEG_TO_RADF( extra ) ) * cone_scale;
 		float score = WWMath::Sqrt( dh * dh + dtilt * dtilt ) / cone;
 		if ( score < best_score ) {
 			best = obj;
@@ -1648,6 +1660,15 @@ void CCameraClass::Port_Aim_Assist( float & turn_amount, float & tilt_amount, fl
 	}
 
 	float closeness = 1.0f - best_score;	// 1 with the crosshair on the target
+
+	if ( lock_on ) {
+		float k = WWMath::Min( LOCK_PULL * dt, 1.0f );
+		Heading += best_dh * k;
+		Tilt += best_dt * k;
+		turn_amount *= 0.5f;	// the stick still nudges, but can't fight the lock
+		tilt_amount *= 0.5f;
+		return;
+	}
 
 	// Slow-down.
 	float keep = 1.0f - SLOWDOWN[ level ] * closeness;

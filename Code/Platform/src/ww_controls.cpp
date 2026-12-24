@@ -22,7 +22,8 @@ const char *SLOT_NAMES[WW_SLOT_COUNT] = {
 };
 const char *ACTION_NAMES[WW_ACTION_COUNT] = {
 	"Nothing", "Fire", "Alternate fire", "Jump", "Crouch", "Reload", "Use / action",
-	"Next weapon", "Previous weapon", "Zoom", "Scores", "Map", "Pause menu"
+	"Next weapon", "Previous weapon", "Zoom", "Scores", "Map", "Pause menu",
+	"Aim (lock onto target)"
 };
 
 WWControlSettings g_settings;
@@ -73,7 +74,7 @@ void ww_controls_reset(WWControlSettings *s)
 	s->button[WW_SLOT_CIRCLE] = WW_ACTION_CROUCH;
 	s->button[WW_SLOT_SQUARE] = WW_ACTION_RELOAD;
 	s->button[WW_SLOT_TRIANGLE] = WW_ACTION_USE;
-	s->button[WW_SLOT_L] = WW_ACTION_ALT_FIRE;
+	s->button[WW_SLOT_L] = WW_ACTION_AIM;
 	s->button[WW_SLOT_R] = WW_ACTION_FIRE;
 	s->button[WW_SLOT_DPAD_UP] = WW_ACTION_NEXT_WEAPON;
 	s->button[WW_SLOT_DPAD_DOWN] = WW_ACTION_PREV_WEAPON;

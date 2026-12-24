@@ -1204,6 +1204,9 @@ static GLuint GPU_Buffer(const WWGLBuffer &b, GLenum target, const BYTE *data, D
 	} else {
 		glBufferData(target, (GLsizeiptr)b.size, data, GL_STATIC_DRAW);
 	}
+	/* Unbind again: with a buffer bound, the client-memory path that may
+	** run next would read its array "pointers" as offsets into it. */
+	glBindBuffer(target, 0);
 	g_gl_stats.buffer_uploads++;
 	g_gl_stats.buffer_upload_bytes += b.size;
 	return e.id;

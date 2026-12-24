@@ -41,6 +41,7 @@ const ButtonKey ACTION_KEYS[WW_ACTION_COUNT] = {
 	{ 0, 0, DIK_TAB },       /* scores */
 	{ 0, 0, DIK_M },         /* map */
 	{ 0, 0, DIK_ESCAPE },    /* menu */
+	{ 0, 3, 0 },             /* aim: no key, read by the camera (ww_gamepad_aim_held) */
 };
 
 /* In menus (any dialog open) the pad drives the menu instead:
@@ -65,7 +66,8 @@ bool g_key_down[256];
 int g_mouse_holders[3];   /* how many pad buttons hold each mouse button */
 float g_look_speed = 0;   /* 0: use the setting */
 bool g_look_active = false;  /* right stick past its dead zone this frame */
-bool g_aiming = false;       /* a zoom or alternate-fire button is held */
+bool g_aiming = false;       /* a zoom, alternate-fire or aim button is held */
+bool g_aim_held = false;     /* a button set to "Aim" is held */
 float g_look_rest_x = 0, g_look_rest_y = 0;  /* sub-pixel movement carried over */
 
 void Set_Key(int dik, bool down)
@@ -153,7 +155,7 @@ static void Do_Action(int action, bool down)
 	const ButtonKey &k = ACTION_KEYS[action];
 	if (k.kind == 0) Set_Key(k.code, down);
 	else if (k.kind == 1) Mouse_Hold(k.code, down);
-	else if (down) ww_input_mouse_move(0, 0, 120 * k.code);
+	else if (k.kind == 2 && down) ww_input_mouse_move(0, 0, 120 * k.code);
 }
 
 void ww_gamepad_update(const WWGamepadState *s, float seconds)
@@ -164,11 +166,13 @@ void ww_gamepad_update(const WWGamepadState *s, float seconds)
 	unsigned changed = s->buttons ^ g_prev_buttons;
 	if (changed & WW_PAD_START) Set_Key(DIK_ESCAPE, (s->buttons & WW_PAD_START) != 0);
 	g_aiming = false;
+	g_aim_held = false;
 	for (int slot = 0; slot < WW_SLOT_COUNT; slot++) {
 		unsigned bits = SLOT_BITS[slot];
 		int action = cfg->button[slot];
 		bool now = (s->buttons & bits) != 0, before = (g_prev_buttons & bits) != 0;
-		if (now && (action == WW_ACTION_ZOOM || action == WW_ACTION_ALT_FIRE)) g_aiming = true;
+		if (now && (action == WW_ACTION_ZOOM || action == WW_ACTION_ALT_FIRE || action == WW_ACTION_AIM)) g_aiming = true;
+		if (now && action == WW_ACTION_AIM) g_aim_held = true;
 		if (now != before) Do_Action(action, now);
 	}
 	g_prev_buttons = s->buttons;
@@ -196,6 +200,7 @@ void ww_gamepad_update(const WWGamepadState *s, float seconds)
 bool ww_gamepad_in_menu(void) { return g_menu_mode; }
 bool ww_gamepad_look_active(void) { return g_look_active; }
 bool ww_gamepad_aiming(void) { return g_aiming; }
+bool ww_gamepad_aim_held(void) { return g_aim_held; }
 
 void ww_gamepad_release_all(void)
 {
@@ -206,5 +211,5 @@ void ww_gamepad_release_all(void)
 	for (int k = 0; k < 256; k++) if (g_key_down[k]) Set_Key(k, false);
 	for (int b = 0; b < 3; b++) if (g_mouse_holders[b]) { g_mouse_holders[b] = 0; ww_input_mouse_button(b, false); }
 	g_look_rest_x = g_look_rest_y = 0;
-	g_look_active = g_aiming = false;
+	g_look_active = g_aiming = g_aim_held = false;
 }

@@ -161,8 +161,7 @@ int main(int argc, char **argv)
 	/* The player copies their own Renegade files here (see docs/VITA.md). */
 	if (data_folder == NULL || data_folder[0] == 0) data_folder = "ux0:data/renegade";
 	/* The Vita has no console: write everything the game prints to a log
-	** file next to the game data, so a tester can send it back. Unbuffered,
-	** so the last lines before a crash are kept. */
+	** file next to the game data, so a tester can send it back. */
 	mkdir(data_folder, 0777);
 	{
 		char log_path[1024];
@@ -170,11 +169,17 @@ int main(int argc, char **argv)
 		/* One handle, written (not appended: append mode seeks to the end
 		** before every write, which got slower as the file grew), and
 		** flushed at the end of each line rather than for every piece. */
+		/* The old file is deleted first: on the Vita, opening an existing
+		** file with "w" fails, which left last run's log in place. */
 		static char log_buffer[64 * 1024];
-		if (freopen(log_path, "w", stderr) != NULL) setvbuf(stderr, log_buffer, _IOFBF, sizeof(log_buffer));
+		remove(log_path);
+		if (freopen(log_path, "w", stderr) != NULL || freopen(log_path, "a", stderr) != NULL) {
+			setvbuf(stderr, log_buffer, _IOFBF, sizeof(log_buffer));
+		}
 		char out_path[1024];
 		snprintf(out_path, sizeof(out_path), "%s/renegade_stdout.txt", data_folder);
 		static char out_buffer[4096];
+		remove(out_path);
 		if (freopen(out_path, "w", stdout) != NULL) setvbuf(stdout, out_buffer, _IOLBF, sizeof(out_buffer));
 		fprintf(stderr, "Renegade for Vita: starting, data folder '%s'.\n", data_folder);
 		WWDebug_Install_Message_Handler(Log_Message_Handler);

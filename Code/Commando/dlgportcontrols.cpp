@@ -87,7 +87,7 @@ void PortAimingTabClass::On_Init_Dialog (void)
 void PortAimingTabClass::Load (void)
 {
 	static const char *const ASSIST[] = { "Off", "Light", "Standard", "Strong" };
-	static const char *const GYRO[] = { "Off", "Always on", "Only while aiming (zoom or alt fire held)" };
+	static const char *const GYRO[] = { "Off", "Always on", "Only while aiming (aim, zoom or alt fire held)" };
 	static const char *const TOUCH[] = { "Off", "Front touch screen", "Rear touch pad" };
 	const WWControlSettings *cfg = ww_controls ();
 

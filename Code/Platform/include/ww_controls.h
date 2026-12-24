@@ -33,6 +33,7 @@ enum WWPadAction {
 	WW_ACTION_SCORES,
 	WW_ACTION_MAP,
 	WW_ACTION_MENU,
+	WW_ACTION_AIM,           /* hold: lock the aim onto the nearest enemy */
 	WW_ACTION_COUNT
 };
 
