@@ -74,6 +74,7 @@
 #include "physcoltest.h"
 #include "objlibrary.h"
 #include "hudinfo.h"
+#include "colmathaabox.h"	// port: inline Overlap_Test bodies (no out-of-line copy at -O2)
 
 // Port: class named by ADD_STATE_TO_MACHINE (statemachine.h).
 #define STATE_OWNER MendozaBossGameObjClass

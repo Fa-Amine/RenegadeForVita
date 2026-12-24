@@ -19,6 +19,7 @@
 
 #include "d3d8_gl.h"
 #include "ww_window.h"
+#include "ww_port_options.h"
 
 #ifdef __vita__
 /* vitaGL: OpenGL 1.x on the Vita's GPU. A few desktop names it lacks. */
@@ -48,8 +49,15 @@ static inline void glLightf(GLenum light, GLenum pname, GLfloat value) { glLight
 #include <GL/gl.h>
 #include <GL/glext.h>
 #endif
+#include <stdio.h>
 #include <string.h>
+#include <time.h>
+#include <stddef.h>
 #include <math.h>
+#ifdef __vita__
+#include <malloc.h>
+extern "C" int _newlib_heap_size_user;	/* port_main.cpp */
+#endif
 #include <map>
 #include <vector>
 
@@ -65,9 +73,12 @@ bool ww_gl_active(void)
 	return ww_window_has_gl();
 }
 
+static void Forget_State_Cache(void);
+
 static void Init_Once(void)
 {
 	if (g_texture_units != 0) return;
+	Forget_State_Cache();
 	GLint units = 1;
 	glGetIntegerv(GL_MAX_TEXTURE_UNITS, &units);
 	g_texture_units = units < 1 ? 1 : (units > 2 ? 2 : units);
@@ -289,6 +300,21 @@ struct GLTextureEntry {
 };
 static std::map<const void *, GLTextureEntry> g_textures;
 
+/* Counters for the Vita's performance log line (see ww_gl_present). */
+static unsigned g_frame_number = 0;
+
+static struct {
+	unsigned frames, texture_uploads, buffer_uploads;
+	double draws, draw_seconds, swap_seconds, upload_seconds, swizzled_bytes, gpu_buffer_draws, buffer_upload_bytes;
+} g_gl_stats;
+
+static double Now_Seconds(void)
+{
+	struct timespec ts;
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return (double)ts.tv_sec + ts.tv_nsec / 1e9;
+}
+
 void ww_gl_forget_texture(const void *key)
 {
 	std::map<const void *, GLTextureEntry>::iterator it = g_textures.find(key);
@@ -296,6 +322,105 @@ void ww_gl_forget_texture(const void *key)
 	if (ww_gl_active()) glDeleteTextures(1, &it->second.id);
 	g_textures.erase(it);
 }
+
+/* Vertex and index buffers kept in GPU memory (Vita).
+**
+** vitaGL can draw straight from a buffer object in GPU memory. Without one it
+** copies the vertices and indices of every draw into GPU memory first, and
+** this port copied them once more before that (to fix the colour order).
+** Most of the game's geometry (level, buildings, vehicles) sits in static
+** buffers that are written once at load, so each is copied to the GPU once,
+** colours already swapped, and drawn from there. Buffers the game keeps
+** rewriting (particles, text, skinned characters) stay on the old path. */
+struct GLBufferEntry {
+	GLuint id;
+	unsigned version;
+	DWORD fvf;
+	UINT stride;
+	unsigned last_upload_frame;
+	unsigned churn;      /* uploads in quick succession */
+	bool too_busy;       /* rewritten too often: draw it the old way */
+};
+static std::map<const void *, GLBufferEntry> g_buffers;
+
+void ww_gl_forget_buffer(const void *key)
+{
+	std::map<const void *, GLBufferEntry>::iterator it = g_buffers.find(key);
+	if (it == g_buffers.end()) return;
+#ifdef __vita__
+	if (it->second.id && ww_gl_active()) glDeleteBuffers(1, &it->second.id);
+#endif
+	g_buffers.erase(it);
+}
+
+bool ww_gl_memory_plentiful(void)
+{
+#ifdef __vita__
+	/* Checked at most once a second. Plenty = 48 MB free both in the
+	** graphics memory vitaGL hands out and in the C heap (which holds the
+	** game's own copy of every texture). */
+	static double last_check = 0;
+	static bool plentiful = true;
+	double now = Now_Seconds();
+	if (!ww_port_options()->keep_textures) return false;
+	if (now - last_check >= 1.0) {
+		last_check = now;
+		const size_t MARGIN = 48u * 1024 * 1024;
+		struct mallinfo mi = mallinfo();
+		size_t heap_free = (size_t)_newlib_heap_size_user > (size_t)mi.uordblks
+			? (size_t)_newlib_heap_size_user - (size_t)mi.uordblks : 0;
+		plentiful = vglMemFree(VGL_MEM_ALL) > MARGIN && heap_free > MARGIN;
+	}
+	return plentiful;
+#else
+	return false;
+#endif
+}
+
+/* Adds the time of one texture upload to the counters. */
+struct Upload_Timer {
+	double start;
+	Upload_Timer() : start(Now_Seconds()) {}
+	~Upload_Timer() { g_gl_stats.upload_seconds += Now_Seconds() - start; g_gl_stats.texture_uploads++; }
+};
+
+#if defined(__vita__) && defined(WW_VITA_NATIVE_DXT)
+/* Uploads a DXT texture as it is (see Texture_For). Returns false for any
+** other format, or a layout the GPU can't take, to use the RGBA path. */
+static bool Upload_Compressed(const WWGLTexture *tex)
+{
+	if (tex->level_count == 0) return false;
+	GLenum gl_format;
+	UINT block_bytes = 16;
+	switch (tex->levels[0].format) {
+	case D3DFMT_DXT1: gl_format = GL_COMPRESSED_RGBA_S3TC_DXT1_EXT; block_bytes = 8; break;
+	case D3DFMT_DXT2: case D3DFMT_DXT3: gl_format = GL_COMPRESSED_RGBA_S3TC_DXT3_EXT; break;
+	case D3DFMT_DXT4: case D3DFMT_DXT5: gl_format = GL_COMPRESSED_RGBA_S3TC_DXT5_EXT; break;
+	default: return false;
+	}
+	std::vector<unsigned char> packed;
+	for (UINT i = 0; i < tex->level_count; ++i) {
+		const WWGLTextureLevel &lv = tex->levels[i];
+		if (lv.format != tex->levels[0].format || lv.data == NULL) return i > 0;
+		/* Levels under one 4x4 block: leave them out (vitaGL stores
+		** compressed levels in whole blocks), the GPU uses the smallest
+		** one it has. */
+		if (i > 0 && (lv.width < 4 || lv.height < 4)) break;
+		const UINT row_bytes = ((lv.width + 3) / 4) * block_bytes;
+		const UINT rows = (lv.height + 3) / 4;
+		const BYTE *data = lv.data;
+		if (lv.pitch != row_bytes) {
+			/* Rows are padded: copy them tightly packed. */
+			packed.resize((size_t)row_bytes * rows);
+			for (UINT r = 0; r < rows; ++r) memcpy(&packed[(size_t)r * row_bytes], lv.data + (size_t)r * lv.pitch, row_bytes);
+			data = &packed[0];
+		}
+		glCompressedTexImage2D(GL_TEXTURE_2D, (GLint)i, gl_format, (GLsizei)lv.width, (GLsizei)lv.height, 0,
+		                       (GLsizei)(row_bytes * rows), data);
+	}
+	return true;
+}
+#endif
 
 static GLuint Texture_For(const WWGLTexture *tex, UINT *levels_out)
 {
@@ -306,13 +431,41 @@ static GLuint Texture_For(const WWGLTexture *tex, UINT *levels_out)
 	}
 	glBindTexture(GL_TEXTURE_2D, e.id);
 	if (e.version != tex->version) {
+		Upload_Timer timer;
 		std::vector<unsigned char> rgba;
-		for (UINT i = 0; i < tex->level_count; ++i) {
+#ifdef __vita__
+		/* The Vita's GPU reads DXT (S3TC) textures directly, as the PC did:
+		** hand them over as they are, every mip level, with no decoding.
+		** That is faster to load and uses a quarter to an eighth of the
+		** memory of decoded RGBA. */
+		/* Off for now: on hardware it left coloured block noise on the menu
+		** background (seen only since this path was added), so DXT is
+		** decoded on the CPU again until the cause is found. Build with
+		** WW_VITA_NATIVE_DXT to try it. */
+#ifdef WW_VITA_NATIVE_DXT
+		if (Upload_Compressed(tex)) {
+			e.version = tex->version;
+			e.levels = tex->level_count;
+			*levels_out = e.levels;
+			return e.id;
+		}
+#endif
+		/* vitaGL ignores the data of smaller mip levels and rebuilds all of
+		** them from level 0 on each call, so upload level 0 only and build
+		** the rest once. */
+		const UINT upload_levels = tex->level_count ? 1 : 0;
+#else
+		const UINT upload_levels = tex->level_count;
+#endif
+		for (UINT i = 0; i < upload_levels; ++i) {
 			const WWGLTextureLevel &lv = tex->levels[i];
 			To_RGBA(lv, rgba);
 			glTexImage2D(GL_TEXTURE_2D, (GLint)i, GL_RGBA, (GLsizei)lv.width, (GLsizei)lv.height, 0,
 			             GL_RGBA, GL_UNSIGNED_BYTE, rgba.empty() ? NULL : &rgba[0]);
 		}
+#ifdef __vita__
+		if (tex->level_count > 1) glGenerateMipmap(GL_TEXTURE_2D);
+#endif
 #ifdef GL_TEXTURE_MAX_LEVEL
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, (GLint)(tex->level_count ? tex->level_count - 1 : 0));
 #endif
@@ -342,10 +495,84 @@ static inline void Color_To_Floats(D3DCOLOR c, GLfloat *out)
 	out[3] = ((c >> 24) & 255) / 255.0f;
 }
 
+/* The game sets every render state before every draw. Each OpenGL state
+** call costs time, and on the Vita it also makes vitaGL rebuild its shader
+** setup and re-send uniforms for the next draw, even when nothing changed.
+** So the last value sent for the busiest states is remembered here and
+** only changes are sent. -1 / 0xFFFFFFFF = unknown (send next time). */
+struct GLStateCache {
+	signed char caps[16];
+	GLenum blend_src, blend_dst, blend_eq, depth_func, alpha_func, cull_face, shade, poly_mode;
+	GLfloat alpha_ref;
+	int depth_mask, color_mask;
+};
+static GLStateCache g_cache;
+static void Forget_State_Cache(void) { memset(&g_cache, 0xFF, sizeof(g_cache)); }
+
+static int Cap_Slot(GLenum cap)
+{
+	switch (cap) {
+	case GL_DEPTH_TEST: return 0;
+	case GL_POLYGON_OFFSET_FILL: return 1;
+	case GL_BLEND: return 2;
+	case GL_ALPHA_TEST: return 3;
+	case GL_CULL_FACE: return 4;
+	case GL_STENCIL_TEST: return 5;
+	case GL_FOG: return 6;
+	case GL_LIGHTING: return 7;
+	case GL_NORMALIZE: return 8;
+	case GL_COLOR_MATERIAL: return 9;
+	default: return -1;
+	}
+}
+
 static void Set_Enabled(GLenum cap, bool on)
 {
+	int slot = Cap_Slot(cap);
+	if (slot >= 0) {
+		if (g_cache.caps[slot] == (on ? 1 : 0)) return;
+		g_cache.caps[slot] = on ? 1 : 0;
+	}
 	if (on) glEnable(cap);
 	else glDisable(cap);
+}
+
+static void Set_Blend_Func(GLenum src, GLenum dst)
+{
+	if (g_cache.blend_src == src && g_cache.blend_dst == dst) return;
+	g_cache.blend_src = src;
+	g_cache.blend_dst = dst;
+	glBlendFunc(src, dst);
+}
+static void Set_Blend_Equation(GLenum eq)
+{
+	if (g_cache.blend_eq == eq) return;
+	g_cache.blend_eq = eq;
+	glBlendEquation(eq);
+}
+static void Set_Depth(GLenum func, bool write)
+{
+	if (g_cache.depth_func != func) { g_cache.depth_func = func; glDepthFunc(func); }
+	if (g_cache.depth_mask != (write ? 1 : 0)) { g_cache.depth_mask = write ? 1 : 0; glDepthMask(write ? GL_TRUE : GL_FALSE); }
+}
+static void Set_Alpha_Func(GLenum func, GLfloat ref)
+{
+	if (g_cache.alpha_func == func && g_cache.alpha_ref == ref) return;
+	g_cache.alpha_func = func;
+	g_cache.alpha_ref = ref;
+	glAlphaFunc(func, ref);
+}
+static void Set_Cull(GLenum face)	/* 0 = no culling */
+{
+	if (face == 0) { Set_Enabled(GL_CULL_FACE, false); return; }
+	Set_Enabled(GL_CULL_FACE, true);
+	if (g_cache.cull_face != face) { g_cache.cull_face = face; glCullFace(face); }
+}
+static void Set_Color_Mask(int mask)
+{
+	if (g_cache.color_mask == mask) return;
+	g_cache.color_mask = mask;
+	glColorMask((mask & 1) != 0, (mask & 2) != 0, (mask & 4) != 0, (mask & 8) != 0);
 }
 
 static GLenum Compare_Func(DWORD f)
@@ -414,12 +641,12 @@ void ww_gl_clear(const D3DVIEWPORT8 &vp, UINT target_height, DWORD rect_count, c
 		GLfloat c[4];
 		Color_To_Floats(color, c);
 		glClearColor(c[0], c[1], c[2], c[3]);
-		glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+		Set_Color_Mask(15);
 		mask |= GL_COLOR_BUFFER_BIT;
 	}
 	if (flags & D3DCLEAR_ZBUFFER) {
 		glClearDepth(z);
-		glDepthMask(GL_TRUE);
+		if (g_cache.depth_mask != 1) { g_cache.depth_mask = 1; glDepthMask(GL_TRUE); }
 		mask |= GL_DEPTH_BUFFER_BIT;
 	}
 	if (flags & D3DCLEAR_STENCIL) {
@@ -445,7 +672,73 @@ void ww_gl_clear(const D3DVIEWPORT8 &vp, UINT target_height, DWORD rect_count, c
 void ww_gl_present(void)
 {
 	if (!ww_gl_active()) return;
+	double t0 = Now_Seconds();
 	ww_window_swap();
+	g_gl_stats.swap_seconds += Now_Seconds() - t0;
+	g_gl_stats.frames++;
+	g_frame_number++;
+#ifdef __vita__
+	/* Every 5 seconds, write where the frame time goes to the log, so slow
+	** scenes can be measured on the console itself. The averages hide short
+	** stalls, so the slowest frame of each interval is reported too, split
+	** into draws, GPU wait, texture uploads and everything else (game logic,
+	** sound, file loading). A frame over 100 ms also gets its own line. */
+	struct Frame_Split { double total, draw, swap, upload, draws, uploads; };
+	static double last_report = 0, last_frame_end = 0;
+	static Frame_Split prev = {0, 0, 0, 0, 0, 0}, worst = {0, 0, 0, 0, 0, 0};
+	static unsigned slow_frames = 0, slow_lines = 0;
+	double now = Now_Seconds();
+	if (last_report == 0) last_report = now;
+	if (last_frame_end != 0) {
+		Frame_Split f;
+		f.total = now - last_frame_end;
+		f.draw = g_gl_stats.draw_seconds - prev.draw;
+		f.swap = g_gl_stats.swap_seconds - prev.swap;
+		f.upload = g_gl_stats.upload_seconds - prev.upload;
+		f.draws = g_gl_stats.draws - prev.draws;
+		f.uploads = (double)g_gl_stats.texture_uploads - prev.uploads;
+		if (f.total > worst.total) worst = f;
+		if (f.total > 0.1) {
+			slow_frames++;
+			if (slow_lines < 200) {	/* keep a stuck scene from filling the card */
+				slow_lines++;
+				fprintf(stderr, "[slow frame] %.0f ms: %.0f ms draws (%.0f calls), %.0f ms GPU wait, %.0f ms uploading %.0f textures, %.0f ms other\n",
+					1000.0 * f.total, 1000.0 * f.draw, f.draws, 1000.0 * f.swap, 1000.0 * f.upload, f.uploads,
+					1000.0 * (f.total - f.draw - f.swap - f.upload));
+			}
+		}
+	}
+	last_frame_end = now;
+	if (now - last_report >= 5.0 && g_gl_stats.frames > 0) {
+		double span = now - last_report;
+		double f = (double)g_gl_stats.frames;
+		fprintf(stderr, "[perf] %.1f fps | per frame: %.1f ms total, %.1f ms in %.0f draw calls, %.1f ms waiting for the GPU (swap), "
+			"%.0f KB vertex copies, %.0f%% of draws from GPU buffers, %u buffer uploads (%.0f KB) | textures uploaded: %u in %.2f s | slowest frame %.0f ms (draws %.0f, GPU %.0f, uploads %.0f, other %.0f), %u frames over 100 ms\n",
+			f / span, 1000.0 * span / f, 1000.0 * g_gl_stats.draw_seconds / f, g_gl_stats.draws / f,
+			1000.0 * g_gl_stats.swap_seconds / f, g_gl_stats.swizzled_bytes / 1024.0 / f,
+			g_gl_stats.draws > 0 ? 100.0 * g_gl_stats.gpu_buffer_draws / g_gl_stats.draws : 0.0,
+			g_gl_stats.buffer_uploads, g_gl_stats.buffer_upload_bytes / 1024.0,
+			g_gl_stats.texture_uploads, g_gl_stats.upload_seconds,
+			1000.0 * worst.total, 1000.0 * worst.draw, 1000.0 * worst.swap, 1000.0 * worst.upload,
+			1000.0 * (worst.total - worst.draw - worst.swap - worst.upload), slow_frames);
+		{
+			struct mallinfo mi = mallinfo();
+			fprintf(stderr, "[mem] free: %.0f MB graphics, %.0f MB heap\n",
+				vglMemFree(VGL_MEM_ALL) / 1048576.0,
+				((double)_newlib_heap_size_user - (double)mi.uordblks) / 1048576.0);
+		}
+		fflush(stderr);
+		memset(&g_gl_stats, 0, sizeof(g_gl_stats));
+		memset(&worst, 0, sizeof(worst));
+		slow_frames = 0;
+		last_report = now;
+	}
+	prev.draw = g_gl_stats.draw_seconds;
+	prev.swap = g_gl_stats.swap_seconds;
+	prev.upload = g_gl_stats.upload_seconds;
+	prev.draws = g_gl_stats.draws;
+	prev.uploads = (double)g_gl_stats.texture_uploads;
+#endif
 }
 
 /* ------------------------------------------------------------------------ */
@@ -459,49 +752,52 @@ static void Apply_Render_States(const WWGLDrawState &s, bool pretransformed)
 	/* Depth */
 	const bool z_on = rs[D3DRS_ZENABLE] != D3DZB_FALSE;
 	Set_Enabled(GL_DEPTH_TEST, z_on);
-	glDepthMask(rs[D3DRS_ZWRITEENABLE] ? GL_TRUE : GL_FALSE);
-	glDepthFunc(Compare_Func(rs[D3DRS_ZFUNC] ? rs[D3DRS_ZFUNC] : D3DCMP_LESSEQUAL));
+	Set_Depth(Compare_Func(rs[D3DRS_ZFUNC] ? rs[D3DRS_ZFUNC] : D3DCMP_LESSEQUAL), rs[D3DRS_ZWRITEENABLE] != 0);
 	if (rs[D3DRS_ZBIAS]) {
-		glEnable(GL_POLYGON_OFFSET_FILL);
+		Set_Enabled(GL_POLYGON_OFFSET_FILL, true);
 		glPolygonOffset(0.0f, -(GLfloat)rs[D3DRS_ZBIAS]);
 	} else {
-		glDisable(GL_POLYGON_OFFSET_FILL);
+		Set_Enabled(GL_POLYGON_OFFSET_FILL, false);
 	}
 
 	/* Blending */
 	Set_Enabled(GL_BLEND, rs[D3DRS_ALPHABLENDENABLE] != 0);
-	glBlendFunc(Blend_Factor(rs[D3DRS_SRCBLEND] ? rs[D3DRS_SRCBLEND] : D3DBLEND_ONE),
-	            Blend_Factor(rs[D3DRS_DESTBLEND] ? rs[D3DRS_DESTBLEND] : D3DBLEND_ZERO));
+	Set_Blend_Func(Blend_Factor(rs[D3DRS_SRCBLEND] ? rs[D3DRS_SRCBLEND] : D3DBLEND_ONE),
+	               Blend_Factor(rs[D3DRS_DESTBLEND] ? rs[D3DRS_DESTBLEND] : D3DBLEND_ZERO));
 	switch (rs[D3DRS_BLENDOP]) {
-	case D3DBLENDOP_SUBTRACT: glBlendEquation(GL_FUNC_SUBTRACT); break;
-	case D3DBLENDOP_REVSUBTRACT: glBlendEquation(GL_FUNC_REVERSE_SUBTRACT); break;
-	case D3DBLENDOP_MIN: glBlendEquation(GL_MIN); break;
-	case D3DBLENDOP_MAX: glBlendEquation(GL_MAX); break;
-	default: glBlendEquation(GL_FUNC_ADD); break;
+	case D3DBLENDOP_SUBTRACT: Set_Blend_Equation(GL_FUNC_SUBTRACT); break;
+	case D3DBLENDOP_REVSUBTRACT: Set_Blend_Equation(GL_FUNC_REVERSE_SUBTRACT); break;
+	case D3DBLENDOP_MIN: Set_Blend_Equation(GL_MIN); break;
+	case D3DBLENDOP_MAX: Set_Blend_Equation(GL_MAX); break;
+	default: Set_Blend_Equation(GL_FUNC_ADD); break;
 	}
 
 	/* Alpha test */
 	Set_Enabled(GL_ALPHA_TEST, rs[D3DRS_ALPHATESTENABLE] != 0);
-	glAlphaFunc(Compare_Func(rs[D3DRS_ALPHAFUNC] ? rs[D3DRS_ALPHAFUNC] : D3DCMP_ALWAYS), (rs[D3DRS_ALPHAREF] & 255) / 255.0f);
+	Set_Alpha_Func(Compare_Func(rs[D3DRS_ALPHAFUNC] ? rs[D3DRS_ALPHAFUNC] : D3DCMP_ALWAYS), (rs[D3DRS_ALPHAREF] & 255) / 255.0f);
 
 	/* Culling: front faces are clockwise (set in Init_Once). */
+	GLenum cull;
 	switch (rs[D3DRS_CULLMODE]) {
-	case D3DCULL_NONE: glDisable(GL_CULL_FACE); break;
-	case D3DCULL_CW: glEnable(GL_CULL_FACE); glCullFace(GL_FRONT); break;
-	default: glEnable(GL_CULL_FACE); glCullFace(GL_BACK); break;  /* D3DCULL_CCW, the default */
+	case D3DCULL_NONE: cull = 0; break;
+	case D3DCULL_CW: cull = GL_FRONT; break;
+	default: cull = GL_BACK; break;  /* D3DCULL_CCW, the default */
 	}
-	if (pretransformed && rs[D3DRS_CULLMODE] == 0) glDisable(GL_CULL_FACE);
+	if (pretransformed && rs[D3DRS_CULLMODE] == 0) cull = 0;
+	Set_Cull(cull);
 
 	/* Fill and shading */
-	glPolygonMode(GL_FRONT_AND_BACK, rs[D3DRS_FILLMODE] == D3DFILL_WIREFRAME ? GL_LINE :
-	              (rs[D3DRS_FILLMODE] == D3DFILL_POINT ? GL_POINT : GL_FILL));
-	glShadeModel(rs[D3DRS_SHADEMODE] == D3DSHADE_FLAT ? GL_FLAT : GL_SMOOTH);
+	GLenum poly = rs[D3DRS_FILLMODE] == D3DFILL_WIREFRAME ? GL_LINE :
+	              (rs[D3DRS_FILLMODE] == D3DFILL_POINT ? GL_POINT : GL_FILL);
+	if (g_cache.poly_mode != poly) { g_cache.poly_mode = poly; glPolygonMode(GL_FRONT_AND_BACK, poly); }
+	GLenum shade = rs[D3DRS_SHADEMODE] == D3DSHADE_FLAT ? GL_FLAT : GL_SMOOTH;
+	if (g_cache.shade != shade) { g_cache.shade = shade; glShadeModel(shade); }
 
 	/* Colour write mask (0 means "never set": write everything). */
 	DWORD cw = rs[D3DRS_COLORWRITEENABLE];
 	if (cw == 0) cw = 15;
-	glColorMask((cw & D3DCOLORWRITEENABLE_RED) != 0, (cw & D3DCOLORWRITEENABLE_GREEN) != 0,
-	            (cw & D3DCOLORWRITEENABLE_BLUE) != 0, (cw & D3DCOLORWRITEENABLE_ALPHA) != 0);
+	Set_Color_Mask(((cw & D3DCOLORWRITEENABLE_RED) ? 1 : 0) | ((cw & D3DCOLORWRITEENABLE_GREEN) ? 2 : 0) |
+	               ((cw & D3DCOLORWRITEENABLE_BLUE) ? 4 : 0) | ((cw & D3DCOLORWRITEENABLE_ALPHA) ? 8 : 0));
 
 	/* Stencil */
 	Set_Enabled(GL_STENCIL_TEST, rs[D3DRS_STENCILENABLE] != 0);
@@ -641,13 +937,13 @@ static void Apply_Lighting(const WWGLDrawState &s, bool has_normals, bool has_di
 		const bool amb = rs[D3DRS_AMBIENTMATERIALSOURCE] == D3DMCS_COLOR1;
 		const bool emi = rs[D3DRS_EMISSIVEMATERIALSOURCE] == D3DMCS_COLOR1;
 		if (diff || amb || emi) {
-			glEnable(GL_COLOR_MATERIAL);
+			Set_Enabled(GL_COLOR_MATERIAL, true);
 			glColorMaterial(GL_FRONT_AND_BACK, diff && amb ? GL_AMBIENT_AND_DIFFUSE :
 			                diff ? GL_DIFFUSE : amb ? GL_AMBIENT : GL_EMISSION);
 			return;
 		}
 	}
-	glDisable(GL_COLOR_MATERIAL);
+	Set_Enabled(GL_COLOR_MATERIAL, false);
 }
 
 /* ------------------------------------------------------------------------ */
@@ -906,7 +1202,11 @@ static void Bind_Vertex_Arrays(const WWGLDrawState &s, const VertexLayout &l, co
 
 	if (l.diffuse >= 0) {
 		glEnableClientState(GL_COLOR_ARRAY);
+#ifdef __vita__
+		glColorPointer(4, GL_UNSIGNED_BYTE, (GLsizei)s.stride, base + l.diffuse);  /* swapped to R,G,B,A in ww_gl_draw */
+#else
 		glColorPointer(GL_BGRA, GL_UNSIGNED_BYTE, (GLsizei)s.stride, base + l.diffuse);
+#endif
 	} else {
 		glDisableClientState(GL_COLOR_ARRAY);
 		glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
@@ -942,10 +1242,93 @@ static bool Primitive(D3DPRIMITIVETYPE type, UINT count, GLenum *mode, UINT *ind
 	}
 }
 
+struct Draw_Timer {
+	double start;
+	Draw_Timer() : start(Now_Seconds()) {}
+	~Draw_Timer() { g_gl_stats.draw_seconds += Now_Seconds() - start; g_gl_stats.draws += 1; }
+};
+
+#ifdef __vita__
+/* Makes sure the GPU copy of a buffer is current; returns its id, or 0 when
+** the buffer should be drawn the old way. */
+static GLuint GPU_Buffer(const WWGLBuffer &b, GLenum target, const BYTE *data, DWORD fvf, UINT stride, int diffuse)
+{
+	if (b.key == NULL || !b.is_static || b.size == 0) return 0;
+	GLBufferEntry &e = g_buffers[b.key];
+	if (e.too_busy) return 0;
+	if (e.id != 0 && e.version == b.version && (target != GL_ARRAY_BUFFER || (e.fvf == fvf && e.stride == stride)))
+		return e.id;
+	/* Out of date. A buffer rewritten again within a few frames, several
+	** times running, is one the game streams into: stop copying it. */
+	if (e.id != 0) {
+		e.churn = (g_frame_number - e.last_upload_frame <= 2) ? e.churn + 1 : 0;
+		if (e.churn >= 3) {
+			e.too_busy = true;
+			glDeleteBuffers(1, &e.id);
+			e.id = 0;
+			return 0;
+		}
+	} else {
+		glGenBuffers(1, &e.id);
+	}
+	e.version = b.version;
+	e.fvf = fvf;
+	e.stride = stride;
+	e.last_upload_frame = g_frame_number;
+	glBindBuffer(target, e.id);
+	if (target == GL_ARRAY_BUFFER && diffuse >= 0 && stride > 0) {
+		static std::vector<BYTE> swapped;
+		swapped.assign(data, data + b.size);
+		for (size_t off = (size_t)diffuse; off + 3 < swapped.size(); off += stride) {
+			BYTE t = swapped[off]; swapped[off] = swapped[off + 2]; swapped[off + 2] = t;
+		}
+		glBufferData(target, (GLsizeiptr)b.size, &swapped[0], GL_STATIC_DRAW);
+	} else {
+		glBufferData(target, (GLsizeiptr)b.size, data, GL_STATIC_DRAW);
+	}
+	/* Unbind again: with a buffer bound, the client-memory path that may
+	** run next would read its array "pointers" as offsets into it. */
+	glBindBuffer(target, 0);
+	g_gl_stats.buffer_uploads++;
+	g_gl_stats.buffer_upload_bytes += b.size;
+	return e.id;
+}
+
+static bool Draw_From_GPU_Buffers(const WWGLDrawState &s, const VertexLayout &layout, GLenum mode, UINT count)
+{
+	static const bool enabled = ww_port_options()->gpu_buffers;
+	if (!enabled || s.stride == 0) return false;
+	GLuint vbo = GPU_Buffer(s.vertex_buffer, GL_ARRAY_BUFFER, s.vertices, s.fvf, s.stride, layout.diffuse);
+	if (vbo == 0) return false;
+	GLuint ibo = 0;
+	if (s.indices) {
+		ibo = GPU_Buffer(s.index_buffer, GL_ELEMENT_ARRAY_BUFFER, s.indices, 0, 0, -1);
+		if (ibo == 0) return false;
+	}
+	g_gl_stats.gpu_buffer_draws++;
+	/* With a buffer bound, the array "pointers" are byte offsets into it. */
+	glBindBuffer(GL_ARRAY_BUFFER, vbo);
+	if (s.indices) {
+		Bind_Vertex_Arrays(s, layout, (const BYTE *)0 + (size_t)s.base_vertex * s.stride);
+		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
+		size_t isize = s.indices_32bit ? 4 : 2;
+		glDrawElements(mode, (GLsizei)count, s.indices_32bit ? GL_UNSIGNED_INT : GL_UNSIGNED_SHORT,
+		               (const GLvoid *)((size_t)s.start * isize));
+		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+	} else {
+		Bind_Vertex_Arrays(s, layout, (const BYTE *)0 + ((size_t)s.base_vertex + s.start) * s.stride);
+		glDrawArrays(mode, 0, (GLsizei)count);
+	}
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	return true;
+}
+#endif
+
 void ww_gl_draw(const WWGLDrawState &s)
 {
 	if (!ww_gl_active() || s.vertices == NULL || s.primitive_count == 0) return;
 	Init_Once();
+	Draw_Timer timer;
 
 	GLenum mode;
 	UINT count;
@@ -967,6 +1350,60 @@ void ww_gl_draw(const WWGLDrawState &s)
 	/* base_vertex is added to every index; folding it into the array start
 	** gives the same result without rewriting the indices. */
 	const BYTE *base = s.vertices + (size_t)s.base_vertex * s.stride;
+#ifdef __vita__
+	if (Draw_From_GPU_Buffers(s, layout, mode, count)) return;
+	/* vitaGL copies client vertex arrays for every draw, from vertex 0 up to
+	** the highest index used, so a small piece of a large shared buffer
+	** costs the whole buffer. Copy only the vertices this draw uses (lowest
+	** to highest index) and renumber the indices to match. The copy is also
+	** where vertex colours get their red and blue swapped: vitaGL can't read
+	** Direct3D's B,G,R,A order (glColorPointer rejects GL_BGRA). */
+	static std::vector<BYTE> vertex_copy;
+	static std::vector<WORD> index_copy;
+	static std::vector<UINT> index_copy32;
+	UINT first = 0xFFFFFFFFu, last = 0;
+	if (s.indices) {
+		for (UINT i = 0; i < count; ++i) {
+			UINT v = s.indices_32bit ? ((const UINT *)s.indices)[s.start + i]
+			                         : ((const WORD *)s.indices)[s.start + i];
+			if (v > last) last = v;
+			if (v < first) first = v;
+		}
+	} else {
+		first = s.start;
+		last = s.start + count - 1;
+	}
+	if (first > last) first = last;
+	const UINT used = last - first + 1;
+	const size_t bytes = (size_t)used * s.stride;
+	if (vertex_copy.size() < bytes) vertex_copy.resize(bytes);
+	memcpy(&vertex_copy[0], base + (size_t)first * s.stride, bytes);
+	if (layout.diffuse >= 0) {
+		for (BYTE *c = &vertex_copy[0] + layout.diffuse; c < &vertex_copy[0] + bytes; c += s.stride) {
+			BYTE t = c[0]; c[0] = c[2]; c[2] = t;
+		}
+	}
+	g_gl_stats.swizzled_bytes += bytes;
+	Bind_Vertex_Arrays(s, layout, &vertex_copy[0]);
+
+	if (s.indices) {
+		if (used <= 65536) {
+			if (index_copy.size() < count) index_copy.resize(count);
+			for (UINT i = 0; i < count; ++i) {
+				UINT v = s.indices_32bit ? ((const UINT *)s.indices)[s.start + i]
+				                         : ((const WORD *)s.indices)[s.start + i];
+				index_copy[i] = (WORD)(v - first);
+			}
+			glDrawElements(mode, (GLsizei)count, GL_UNSIGNED_SHORT, &index_copy[0]);
+		} else {
+			if (index_copy32.size() < count) index_copy32.resize(count);
+			for (UINT i = 0; i < count; ++i) index_copy32[i] = ((const UINT *)s.indices)[s.start + i] - first;
+			glDrawElements(mode, (GLsizei)count, GL_UNSIGNED_INT, &index_copy32[0]);
+		}
+	} else {
+		glDrawArrays(mode, 0, (GLsizei)count);
+	}
+#else
 	Bind_Vertex_Arrays(s, layout, base);
 
 	if (s.indices) {
@@ -978,4 +1415,5 @@ void ww_gl_draw(const WWGLDrawState &s)
 	} else {
 		glDrawArrays(mode, (GLint)s.start, (GLsizei)count);
 	}
+#endif
 }

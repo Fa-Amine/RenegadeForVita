@@ -66,6 +66,18 @@ doesn't matter.
 Copy `Renegade.vpk` to the Vita (VitaShell's FTP or USB mode) and install it
 from VitaShell. Then start "Renegade (Vita port)" from the home screen.
 
+### Without building it yourself
+
+Every push builds the VPK on GitHub. Open the repository's **Actions** tab,
+pick the latest green "Build" run, and download the **Renegade-vpk** artifact
+(a zip holding `Renegade.vpk`).
+
+## 6. If something goes wrong
+
+The game writes everything it prints to `ux0:data/renegade/renegade_log.txt`
+(the file is replaced at each start). If it crashes, the Vita also saves a
+crash dump in `ux0:data/` (a `.psp2dmp` file). Send both back.
+
 ## Controls
 
 These are the same twin-stick controls as a PC controller (see `docs/BUILDING.md`):
@@ -100,3 +112,19 @@ These are the same twin-stick controls as a PC controller (see `docs/BUILDING.md
   tells me where it happened.
 - **Speed:** the PC build has had no optimisation for the Vita yet. Getting it
   running comes first; making it fast is a later stage.
+
+## Switches for testing (port_options.ini)
+
+The port's speed-ups can be turned off one at a time without a new build.
+Create `ux0:data/renegade/port_options.ini` with any of these lines (1 = on,
+0 = off) and restart the game:
+
+    gpu_buffers=0
+    keep_textures=1
+    thin_particles=1
+
+`gpu_buffers` draws static geometry from GPU memory (faster, but off by
+default while a colour glitch is tracked down). `keep_textures` keeps
+textures loaded while memory allows. `thin_particles` draws half the
+particles of smoke and other busy effects. The log's first lines show the
+build and the switches in use.

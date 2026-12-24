@@ -36,6 +36,9 @@
 
 
 #include "renegadedialogmgr.h"
+#ifdef _UNIX
+#include "ww_input.h"
+#endif
 #include "dialogmgr.h"
 #include "dialogbase.h"
 #include "dialogtests.h"
@@ -197,6 +200,39 @@ private:
 //	Initialize
 //
 ////////////////////////////////////////////////////////////////
+#ifdef _UNIX
+//
+//	port: menus expect Windows key messages (WM_KEYDOWN / WM_CHAR), which
+// this port has no window procedure to send. The DirectInput port calls
+// this for every key event instead (keyboard on PC, pad buttons on the Vita).
+//
+static void
+Port_Menu_Key_Hook (int dik, bool down)
+{
+	int vk = ww_dik_to_vk (dik);
+	if (vk == 0) {
+		return ;
+	}
+	ww_set_async_key_state (vk, down);	// GetKeyboardState sees Shift etc.
+	if (down) {
+		if (DialogMgrClass::Get_Dialog_Count () > 0) {	// not for every key during play
+			WWDEBUG_SAY (("Menu key: VK 0x%02X, dialogs open %d, active dialog %p, focus %p\n",
+				vk, DialogMgrClass::Get_Dialog_Count (), (void *)DialogMgrClass::Get_Active_Dialog (),
+				(void *)DialogMgrClass::Get_Focus ()));
+		}
+		DialogMgrClass::Port_Key_Down (vk);
+		bool shift = (GetAsyncKeyState (VK_SHIFT) & 0x8000) != 0;
+		wchar_t ch = ww_dik_to_char (dik, shift);
+		if (ch != 0) {
+			DialogMgrClass::Port_Char ((uint16)ch);
+		}
+	} else {
+		DialogMgrClass::Port_Key_Up (vk);
+	}
+	return ;
+}
+#endif
+
 void
 RenegadeDialogMgrClass::Initialize (void)
 {
@@ -214,6 +250,9 @@ RenegadeDialogMgrClass::Initialize (void)
 		DialogMgrClass::Initialize (STYLE_MGR_INI);
 	}
 	DialogMgrClass::Install_Input (_TheWWUIInput);
+#ifdef _UNIX
+	ww_input_set_key_hook (Port_Menu_Key_Hook);
+#endif
 	return ;
 }
 

@@ -22,7 +22,38 @@ DWORD GetTickCount(void) { return (DWORD)(ww_now_us() / 1000ull); }
 
 void Sleep(DWORD milliseconds) { usleep((useconds_t)milliseconds * 1000u); }
 
-void OutputDebugString(const char *text) { if (text) fputs(text, stderr); }
+/* The game's debug messages. On the Vita they go to the log file, each line
+** starting with the seconds since start, to see where loading time goes. */
+void OutputDebugString(const char *text)
+{
+	if (!text) return;
+#ifdef __vita__
+	/* The log file is fully buffered (see port_main.cpp): each write to the
+	** memory card costs time, and a write per line caused small stalls
+	** during play. It is written out at most once a second here, and at
+	** every 5-second frame report (d3d8_gl.cpp). */
+	static bool line_start = true;
+	static double t0 = -1, last_flush = 0;
+	struct timespec ts;
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	double now = (double)ts.tv_sec + ts.tv_nsec / 1e9;
+	if (t0 < 0) t0 = now;
+	for (const char *p = text; *p; ) {
+		if (line_start) fprintf(stderr, "[%7.2f] ", now - t0);
+		const char *nl = strchr(p, '\n');
+		size_t n = nl ? (size_t)(nl - p) + 1 : strlen(p);
+		fwrite(p, 1, n, stderr);
+		line_start = nl != NULL;
+		p += n;
+	}
+	if (now - last_flush >= 1.0) {
+		fflush(stderr);
+		last_flush = now;
+	}
+#else
+	fputs(text, stderr);
+#endif
+}
 
 BOOL QueryPerformanceCounter(LARGE_INTEGER *count)
 {

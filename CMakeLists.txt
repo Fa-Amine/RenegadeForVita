@@ -16,6 +16,11 @@ if(VITA OR CMAKE_C_COMPILER MATCHES "arm-vita-eabi")
     set(RENEGADE_VITA ON)
     include("$ENV{VITASDK}/share/vita.cmake" REQUIRED)
     message(STATUS "Target: PS Vita")
+    # Debug info in the ELF only (the installed eboot.bin leaves it out), so
+    # a Vita crash dump can be turned into file and line numbers.
+    add_compile_options(-g)
+    # Keep the game's own progress messages in the log file (no debug checks).
+    add_compile_definitions(WW_ALWAYS_LOG)
 else()
     set(RENEGADE_VITA OFF)
 endif()
@@ -61,6 +66,15 @@ set(CODE ${CMAKE_SOURCE_DIR}/Code)
 include(cmake/Sources.cmake)
 
 # Platform layer: Win32 replacements for Linux and the Vita.
+# The commit being built, shown in the Vita log so each test names its build.
+execute_process(COMMAND git rev-parse --short HEAD WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+                OUTPUT_VARIABLE WW_GIT_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(NOT WW_GIT_COMMIT)
+    set(WW_GIT_COMMIT "unknown")
+endif()
+set_source_files_properties(${CODE}/Platform/src/ww_port_options.cpp PROPERTIES
+    COMPILE_DEFINITIONS "WW_BUILD_ID=\"${WW_GIT_COMMIT}\"")
+
 add_library(platform STATIC
     Code/Platform/src/platform.cpp
     Code/Platform/src/handles.cpp
@@ -72,6 +86,9 @@ add_library(platform STATIC
     Code/Platform/src/d3dx8.cpp
     Code/Platform/src/ww_input.cpp
     Code/Platform/src/ww_gamepad.cpp
+    Code/Platform/src/ww_keymap.cpp
+    Code/Platform/src/ww_controls.cpp
+    Code/Platform/src/ww_port_options.cpp
     Code/Platform/src/wwwchar.cpp
     Code/Platform/src/registry_ini.cpp
 )
@@ -224,10 +241,10 @@ add_custom_command(
     OUTPUT ${RC_DIALOGS_CPP}
     COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/generated
     COMMAND Python3::Interpreter ${CODE}/Platform/scripts/rc_dialogs.py
-            ${CODE}/Commando/chat.rc ${RC_DIALOGS_CPP}
-            ${CODE}/Commando/resource.h ${CODE}/Commando/dialogresource.h
-    DEPENDS ${CODE}/Platform/scripts/rc_dialogs.py ${CODE}/Commando/chat.rc
-            ${CODE}/Commando/resource.h ${CODE}/Commando/dialogresource.h
+            ${CODE}/Commando/chat.rc,${CODE}/Commando/port_dialogs.rc ${RC_DIALOGS_CPP}
+            ${CODE}/Commando/resource.h ${CODE}/Commando/dialogresource.h ${CODE}/Commando/port_resource.h
+    DEPENDS ${CODE}/Platform/scripts/rc_dialogs.py ${CODE}/Commando/chat.rc ${CODE}/Commando/port_dialogs.rc
+            ${CODE}/Commando/resource.h ${CODE}/Commando/dialogresource.h ${CODE}/Commando/port_resource.h
     COMMENT "Converting menu dialogs from chat.rc")
 
 # The game itself: startup, menus, network game modes, console.
@@ -252,7 +269,7 @@ if(RENEGADE_VITA)
     target_link_libraries(renegade PRIVATE
         vitaGL vitashark SceShaccCgExt mathneon taihen_stub
         SceShaccCg_stub SceKernelDmacMgr_stub SceGxm_stub SceDisplay_stub
-        SceCtrl_stub SceTouch_stub SceAudio_stub ScePower_stub
+        SceCtrl_stub SceTouch_stub SceMotion_stub SceAudio_stub ScePower_stub
         SceAppMgr_stub SceAppUtil_stub SceCommonDialog_stub SceSysmodule_stub
         SceNet_stub SceNetCtl_stub SceLibKernel_stub SceIofilemgr_stub
         stdc++ m c)
@@ -260,6 +277,10 @@ if(RENEGADE_VITA)
     set(VITA_VERSION "00.01")
     # UNSAFE: the game reads ux0:data/renegade/, outside its own folder.
     vita_create_self(eboot.bin renegade UNSAFE)
+    # ATTRIBUTE2=12 raises the app's main memory from 256 MB to 365 MB. The
+    # game heap alone is 256 MB (port_main.cpp), so without it the program,
+    # its stacks and vitaGL do not fit and the game dies at start-up.
+    set(VITA_MKSFOEX_FLAGS "${VITA_MKSFOEX_FLAGS} -d ATTRIBUTE2=12")
     vita_create_vpk(Renegade.vpk ${VITA_TITLEID} eboot.bin
         VERSION ${VITA_VERSION}
         NAME "Renegade (Vita port)"
@@ -311,6 +332,9 @@ add_test(NAME audio_mixer_test COMMAND audio_mixer_test WORKING_DIRECTORY ${CMAK
 add_executable(gamepad_test tests/gamepad_test.cpp)
 target_link_libraries(gamepad_test PRIVATE platform)
 add_test(NAME gamepad_test COMMAND gamepad_test)
+add_executable(menu_input_test tests/menu_input_test.cpp)
+target_link_libraries(menu_input_test PRIVATE platform)
+add_test(NAME menu_input_test COMMAND menu_input_test)
 
 # Window and input (only when SDL was found): fake key, mouse and close events
 # reach the game's input queue as DirectInput codes.

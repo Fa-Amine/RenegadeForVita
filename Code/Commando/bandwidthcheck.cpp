@@ -461,7 +461,7 @@ void BandwidthCheckerClass::Check(void)
 			UpstreamBandwidthString = BandwidthNames[NUM_BANDS];
 		} else {
 			if (UpstreamBandwidth > 100000) {
-#ifdef WWDEBUG
+#if defined(WWDEBUG) || defined(WW_ALWAYS_LOG)
 				float floater = (float)UpstreamBandwidth / 1024;
 #endif //WWDEBUG
 				WWDEBUG_SAY(("Upstream bandwidth to external router is %.1f kilobits per second\n", floater));
@@ -501,7 +501,7 @@ void BandwidthCheckerClass::Check(void)
 			DownstreamBandwidthString = BandwidthNames[NUM_BANDS];
 		} else {
 			if (DownstreamBandwidth > 100000) {
-#ifdef WWDEBUG
+#if defined(WWDEBUG) || defined(WW_ALWAYS_LOG)
 				float floater = (float)DownstreamBandwidth / 1024;
 #endif //WWDEBUG
 				WWDEBUG_SAY(("Downstream bandwidth to external router is %.1f kilobits per second\n", floater));

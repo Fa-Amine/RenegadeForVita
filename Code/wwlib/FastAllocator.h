@@ -233,6 +233,8 @@ protected:
 		};
 
 		Chunk* next;
+		// port: 'mem' must start on an 8-byte boundary (see FAST_ALLOC_HEADER).
+		unsigned int align_pad;
 		char mem[size];
 	};
 	Chunk* chunks;
@@ -419,6 +421,14 @@ WWINLINE unsigned FastAllocatorGeneral::Get_Total_Allocation_Count()
 //
 // ----------------------------------------------------------------------------
 
+/*
+** port: the size is kept in a header in front of each block. Windows used
+** 4 bytes, which left every 'new' only 4-byte aligned. On the Vita's ARM CPU,
+** code that the compiler expects to be 8-byte aligned (64-bit values, NEON
+** copies) then stops with an alignment fault, so the header is 8 bytes.
+*/
+#define FAST_ALLOC_HEADER 8
+
 WWINLINE void* FastAllocatorGeneral::Alloc(unsigned int n)
 {
    void* pMemory;
@@ -428,7 +438,7 @@ WWINLINE void* FastAllocatorGeneral::Alloc(unsigned int n)
    //We actually allocate n+4 bytes. We store the # allocated 
    //in the first 4 bytes, and return the ptr to the rest back
    //to the user.
-   n += sizeof(unsigned int); 
+   n += FAST_ALLOC_HEADER;
 #ifdef MEMORY_OVERWRITE_TEST
 	n+=sizeof(unsigned int);
 #endif
@@ -455,8 +465,8 @@ WWINLINE void* FastAllocatorGeneral::Alloc(unsigned int n)
 #endif
 
 	re_entrancy--;
-   *((unsigned int*)pMemory) = n;     //Write modified (augmented by 4) count into first four bytes.
-   return ((unsigned int*)pMemory)+1; //return ptr to bytes after it back to user.
+   *((unsigned int*)pMemory) = n;     //Write modified (augmented by the header) count into the header.
+   return (char*)pMemory + FAST_ALLOC_HEADER; //return ptr to bytes after it back to user.
 }
 
 // ----------------------------------------------------------------------------
@@ -468,7 +478,7 @@ WWINLINE void* FastAllocatorGeneral::Alloc(unsigned int n)
 WWINLINE void FastAllocatorGeneral::Free(void* pAlloc)
 {
    if (pAlloc) {
-      unsigned int* n = ((unsigned int*)pAlloc)-1; //Subtract four bytes and the count is stored there.
+      unsigned int* n = (unsigned int*)((char*)pAlloc - FAST_ALLOC_HEADER); //The count is stored in the header.
 
 #ifdef MEMORY_OVERWRITE_TEST
 		WWASSERT(*((unsigned int*)((char*)n+*n)-1)==0xabbac0de);
@@ -499,8 +509,13 @@ WWINLINE void* FastAllocatorGeneral::Realloc(void* pAlloc, unsigned int n){
    if(n){
       void* const pNewAlloc = Alloc(n);      //Allocate the new memory. This never fails.
       if(pAlloc){
-         n = *(((unsigned int*)pAlloc)-1);   //Subtract four bytes and the count is stored there.
-         ::memcpy(pNewAlloc, pAlloc, n);     //Copy the old memory into the new memory.
+         // port: copy only the old user bytes, and no more than the new size
+         // (the old code copied the header-augmented count, past the end when shrinking).
+         unsigned int old_n = *(unsigned int*)((char*)pAlloc - FAST_ALLOC_HEADER) - FAST_ALLOC_HEADER;
+#ifdef MEMORY_OVERWRITE_TEST
+         old_n -= sizeof(unsigned int);
+#endif
+         ::memcpy(pNewAlloc, pAlloc, old_n < n ? old_n : n);
          Free(pAlloc);                       //Delete the old memory.
       }
       return pNewAlloc;

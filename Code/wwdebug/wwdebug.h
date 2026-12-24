@@ -103,7 +103,9 @@ void					WWDebug_DBWin32_Message_Handler( const char * message);
 ** WWDEBUG_SAY(("dir = %f\n",dir));
 */
 
-#ifdef WWDEBUG
+/* port: WW_ALWAYS_LOG keeps the messages in release builds (the Vita writes
+** them to ux0:data/renegade/renegade_log.txt) without the debug checks. */
+#if defined(WWDEBUG) || defined(WW_ALWAYS_LOG)
 #define WWDEBUG_SAY(x)							WWDebug_Printf x
 #define WWDEBUG_WARNING(x)						WWDebug_Printf_Warning x
 #define WWDEBUG_ERROR(x)						WWDebug_Printf_Error x

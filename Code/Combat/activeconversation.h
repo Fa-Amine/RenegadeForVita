@@ -97,6 +97,11 @@ public:
 	void						Stop_Conversation (ActionCompleteReason reason = ACTION_COMPLETE_CONVERSATION_ENDED);
 	void						Think (void);
 	bool						Is_Finished (void)				{ return bool(State == STATE_FINISHED); }	
+#ifdef _UNIX
+	// port: cut the line being spoken short; the conversation goes on with
+	// the next line, so scripts waiting for it to end still get their event.
+	void						Port_Skip_Remark (void)			{ if (State == STATE_TALKING) { Stop_Current_Sound (); NextRemarkTimer = 0; } }
+#endif
 
 	//
 	//	State evaluation methods

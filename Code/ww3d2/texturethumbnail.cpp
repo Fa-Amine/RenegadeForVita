@@ -589,9 +589,20 @@ void ThumbnailManagerClass::Update_Thumbnail_File(const char* mix_file_name,bool
 	unsigned long mix_date_time=mix_file->Get_Date_Time();
 	if (thumb_file->Is_Available()) {
 		unsigned long thumb_date_time=thumb_file->Get_Date_Time();
+#ifdef _UNIX
+		// port: the thumbnail file is stamped with its mix file's date when it
+		// is written, but not every file system takes that stamp (the Vita's
+		// memory card keeps the write time), and the database was rebuilt from
+		// every texture at each start (about 40 s on the Vita). A thumbnail
+		// file written after its mix file is up to date.
+		if (thumb_date_time<mix_date_time) {
+			thumb_file->Delete();
+		}
+#else
 		if (mix_date_time!=thumb_date_time) {
 			thumb_file->Delete();
 		}
+#endif
 		// Read header to make sure the thumb file is of correct version.
 		char tmp[4];
 		thumb_file->Read(tmp,4);

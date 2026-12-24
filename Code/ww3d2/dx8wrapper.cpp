@@ -713,6 +713,11 @@ bool DX8Wrapper::Set_Render_Device(int dev, int width, int height, int bits, int
 	*/
 	if (width != -1)		ResolutionWidth = width;
 	if (height != -1)		ResolutionHeight = height;
+#ifdef __vita__
+	// port: the Vita screen is always 960x544, whatever the saved settings say.
+	ResolutionWidth = 960;
+	ResolutionHeight = 544;
+#endif
 
 	// Initialize Render2DClass Screen Resolution
 	Render2DClass::Set_Screen_Resolution( RectClass( 0, 0, ResolutionWidth, ResolutionHeight ) );
@@ -1015,6 +1020,11 @@ const char * DX8Wrapper::Get_Render_Device_Name(int device_index)
 
 bool DX8Wrapper::Set_Device_Resolution(int width,int height,int bits,int windowed, bool resize_window)
 {
+#ifdef __vita__
+	// port: the Vita screen is always 960x544.
+	if (width != -1) width = 960;
+	if (height != -1) height = 544;
+#endif
 	if (D3DDevice != NULL) {
 
 		if (width != -1) {

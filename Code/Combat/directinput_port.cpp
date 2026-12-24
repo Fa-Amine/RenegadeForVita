@@ -15,6 +15,7 @@
 #include "directinput.h"
 #include "timemgr.h"
 #include "ww_input.h"
+#include "ww_window.h"
 
 #include <dinput.h>
 
@@ -90,6 +91,9 @@ void DirectInput::ReadKeyboard(void)
 		if (kind == 0 && code >= 0 && code < NUM_KEYBOARD_BUTTONS) {
 			Apply(DIKeyboardButtons[code], down);
 			if (down) LastKeyPressed = code;
+			/* Menus take keys as window messages (see ww_input.h). */
+			WWKeyHook hook = ww_input_key_hook();
+			if (hook) hook(code, down);
 		} else if (kind == 1 && code >= 0 && code < NUM_MOUSE_BUTTONS) {
 			Apply(DIMouseButtons[code], down);
 		} else if (kind == 2 && code >= 0 && code < NUM_JOYSTICK_BUTTONS) {
@@ -108,12 +112,28 @@ void DirectInput::ReadMouse(void)
 {
 	long dx, dy, wheel;
 	ww_input_take_mouse_motion(&dx, &dy, &wheel);
+	/* Touch screen: the pointer jumps to where the finger is. */
+	int abs_x, abs_y;
+	if (ww_input_take_mouse_position(&abs_x, &abs_y)) {
+		dx += (long)abs_x - (long)CursorPos.X;
+		dy += (long)abs_y - (long)CursorPos.Y;
+	}
 	DIMouseAxis[MOUSE_X_AXIS] = dx;
 	DIMouseAxis[MOUSE_Y_AXIS] = dy;
 	DIMouseAxis[MOUSE_Z_AXIS] = wheel;
 	CursorPos.X += (float)dx;
 	CursorPos.Y += (float)dy;
 	CursorPos.Z += (float)wheel;
+	/* Keep the pointer on the screen, as Windows does; without this a
+	** stick pushed past the edge left it far off screen. */
+	int screen_w = 0, screen_h = 0;
+	ww_get_window_size(&screen_w, &screen_h);
+	if (screen_w > 0 && screen_h > 0) {
+		if (CursorPos.X < 0) CursorPos.X = 0;
+		if (CursorPos.Y < 0) CursorPos.Y = 0;
+		if (CursorPos.X > (float)(screen_w - 1)) CursorPos.X = (float)(screen_w - 1);
+		if (CursorPos.Y > (float)(screen_h - 1)) CursorPos.Y = (float)(screen_h - 1);
+	}
 
 	if (EatMouseHeld) {
 		/* After a menu click, ignore the button until it is let go. */

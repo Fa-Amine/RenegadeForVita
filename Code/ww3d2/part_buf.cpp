@@ -33,6 +33,7 @@
  *-------------------------------------------------------------------------* 
  * Functions:                                                              * 
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
+#include "ww_port_options.h"
 #include "part_buf.h"
 #include "part_emt.h"
 #include "ww3d.h"
@@ -829,9 +830,25 @@ void ParticleBufferClass::Render(RenderInfoClass & rinfo)
 	}
 }
 
+// port: the Vita's GPU runs out of fill rate under thick smoke and big
+// explosions (dozens of large see-through particles drawn over each other).
+// Draw only half of the particles of busy particle systems there: every particle
+// whose slot in the permutation table is below the threshold is skipped,
+// the same way the engine thins particles for its own LOD.
+#ifdef __vita__
+static const unsigned int PORT_MIN_DECIMATION = 8;	// 8 of 16 skipped
+#else
+static const unsigned int PORT_MIN_DECIMATION = 0;
+#endif
+
 void ParticleBufferClass::Generate_APT(ShareBufferClass <unsigned int> **apt,unsigned int &active_point_count)
 {
-	if (NonNewNum < (int)MaxNum || DecimationThreshold > 0) {
+	// Only systems with many particles (smoke, dust) are thinned: a small
+	// one (a muzzle flash, a single glow) could lose its only particle.
+	unsigned int threshold = DecimationThreshold;
+	static const bool thin = ww_port_options()->thin_particles;
+	if (thin && MaxNum >= 24 && threshold < PORT_MIN_DECIMATION) threshold = PORT_MIN_DECIMATION;
+	if (NonNewNum < (int)MaxNum || threshold > 0) {
 		// In the general case, a range in a circular buffer can be composed of up
 		// to two subranges. Find the Start - End subranges.
 		// This differs from other similar code segments because we want to access
@@ -855,12 +872,12 @@ void ParticleBufferClass::Generate_APT(ShareBufferClass <unsigned int> **apt,uns
 		// Generate APT:
 		unsigned int *apt_ptr = APT->Get_Array();
 		for (i = sub1_start; i < sub1_end; i++) {
-			if (PermutationArray[i & 0xF] >= DecimationThreshold) {
+			if (PermutationArray[i & 0xF] >= threshold) {
 				apt_ptr[active_point_count++] = i;
 			}
 		}
 		for (i = sub2_start; i < sub2_end; i++) {
-			if (PermutationArray[i & 0xF] >= DecimationThreshold) {
+			if (PermutationArray[i & 0xF] >= threshold) {
 				apt_ptr[active_point_count++] = i;
 			}
 		}

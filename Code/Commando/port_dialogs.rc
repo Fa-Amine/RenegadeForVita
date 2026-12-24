@@ -1,0 +1,56 @@
+// Command & Conquer Renegade(tm) - Vita / Linux port
+// The port's own pages in the Controls menu. Plain text is shown as written
+// (only "IDS_" names are looked up in the game's string table).
+// Turned into C++ by Platform/scripts/rc_dialogs.py with chat.rc.
+// Written for this port. Licensed under the GPL v3.
+
+IDD_PORT_PAD_BUTTONS DIALOG DISCARDABLE  0, 0, 265, 205
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Pad buttons"
+FONT 8, "MS Sans Serif"
+BEGIN
+    LTEXT           "Cross",IDC_STATIC,10,6,80,9
+    COMBOBOX        12100,95,4,150,120,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Circle",IDC_STATIC,10,23,80,9
+    COMBOBOX        12101,95,21,150,120,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Square",IDC_STATIC,10,40,80,9
+    COMBOBOX        12102,95,38,150,120,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Triangle",IDC_STATIC,10,57,80,9
+    COMBOBOX        12103,95,55,150,120,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "L",IDC_STATIC,10,74,80,9
+    COMBOBOX        12104,95,72,150,120,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "R",IDC_STATIC,10,91,80,9
+    COMBOBOX        12105,95,89,150,120,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "D-pad up",IDC_STATIC,10,108,80,9
+    COMBOBOX        12106,95,106,150,120,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "D-pad down",IDC_STATIC,10,125,80,9
+    COMBOBOX        12107,95,123,150,120,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "D-pad left",IDC_STATIC,10,142,80,9
+    COMBOBOX        12108,95,140,150,120,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "D-pad right",IDC_STATIC,10,159,80,9
+    COMBOBOX        12109,95,157,150,120,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Select",IDC_STATIC,10,176,80,9
+    COMBOBOX        12110,95,174,150,120,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Start always opens the pause menu.",IDC_STATIC,10,193,240,9
+END
+
+IDD_PORT_AIMING DIALOG DISCARDABLE  0, 0, 265, 205
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Aiming"
+FONT 8, "MS Sans Serif"
+BEGIN
+    LTEXT           "Aim assist",IDC_STATIC,10,8,90,9
+    COMBOBOX        12200,105,6,140,80,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Look speed",IDC_STATIC,10,30,90,9
+    COMBOBOX        12201,105,28,140,120,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    CONTROL         "Invert look up/down",12202,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,48,200,10
+    LTEXT           "Gyro aiming",IDC_STATIC,10,74,90,9
+    COMBOBOX        12203,105,72,140,80,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Gyro sensitivity",IDC_STATIC,10,96,90,9
+    COMBOBOX        12204,105,94,140,120,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    CONTROL         "Invert gyro up/down",12205,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,10,114,200,10
+    LTEXT           "Touch look",IDC_STATIC,10,140,90,9
+    COMBOBOX        12206,105,138,140,80,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Touch look: drag a finger on the chosen touch pad to look around.",IDC_STATIC,10,162,245,9
+    LTEXT           "Gyro aiming: turn the console to fine-tune your aim.",IDC_STATIC,10,174,245,9
+END

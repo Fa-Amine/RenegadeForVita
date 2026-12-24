@@ -28,6 +28,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <string>
+#include <map>
+#include <algorithm>
 #include <vector>
 
 #define STBTT_STATIC
@@ -104,6 +106,94 @@ bool Find_In_Folder(const std::string &folder, const std::string &lower_name, in
 		ok = Find_In_Folder(subdirs[i], lower_name, depth - 1, found);
 	}
 	return ok;
+}
+
+/* The family name stored inside a font file ("Arial", "Regatta Condensed
+** LET"...), lower case, or "" if it can't be read. */
+std::string Read_Family_Name(const std::string &path);
+
+std::string Family_Name(const std::string &path)
+{
+	/* Cached: fonts are created often and the Vita's card is slow. */
+	static std::map<std::string, std::string> cache;
+	std::map<std::string, std::string>::iterator it = cache.find(path);
+	if (it != cache.end()) return it->second;
+	std::string name = Read_Family_Name(path);
+	cache[path] = name;
+	return name;
+}
+
+std::string Read_Family_Name(const std::string &path)
+{
+	FILE *f = fopen(path.c_str(), "rb");
+	if (!f) return "";
+	std::vector<unsigned char> data;
+	fseek(f, 0, SEEK_END);
+	long size = ftell(f);
+	fseek(f, 0, SEEK_SET);
+	if (size > 0 && size < 64L * 1024 * 1024) {
+		data.resize((size_t)size);
+		if (fread(&data[0], 1, (size_t)size, f) != (size_t)size) data.clear();
+	}
+	fclose(f);
+	stbtt_fontinfo info;
+	int offset = data.empty() ? -1 : stbtt_GetFontOffsetForIndex(&data[0], 0);
+	if (offset < 0 || !stbtt_InitFont(&info, &data[0], offset)) return "";
+	/* Windows (UTF-16, big endian) names first, then Mac Roman. */
+	static const int ids[2][3] = { { STBTT_PLATFORM_ID_MICROSOFT, STBTT_MS_EID_UNICODE_BMP, STBTT_MS_LANG_ENGLISH },
+	                               { STBTT_PLATFORM_ID_MAC, STBTT_MAC_EID_ROMAN, STBTT_MAC_LANG_ENGLISH } };
+	for (int k = 0; k < 2; k++) {
+		int len = 0;
+		const char *name = stbtt_GetFontNameString(&info, &len, ids[k][0], ids[k][1], ids[k][2], 1);
+		if (!name || len <= 0) continue;
+		std::string out;
+		if (k == 0) {
+			for (int i = 1; i < len; i += 2) out += (char)tolower((unsigned char)name[i]);
+		} else {
+			for (int i = 0; i < len; i++) out += (char)tolower((unsigned char)name[i]);
+		}
+		return out;
+	}
+	return "";
+}
+
+/* A .ttf or .otf file in a folder, whatever its name (the game ships files
+** like ARI_____.TTF). Prefers the file whose family name matches the face,
+** then one containing the face's first word, then an Arial, then the first
+** in name order, so the choice is the same every run. */
+bool Find_Any_Font(const std::string &folder, const char *face_name, int min_score, std::string &found)
+{
+	DIR *dir = opendir(folder.c_str());
+	if (dir == NULL) return false;
+	std::vector<std::string> files;
+	struct dirent *entry;
+	while ((entry = readdir(dir)) != NULL) {
+		std::string name = Lower(entry->d_name);
+		if (name.size() < 5) continue;
+		std::string ext = name.substr(name.size() - 4);
+		if (ext == ".ttf" || ext == ".otf") files.push_back(entry->d_name);
+	}
+	closedir(dir);
+	if (files.empty()) return false;
+	std::sort(files.begin(), files.end());
+
+	std::string face = Lower(face_name ? face_name : "arial");
+	if (face.size() > 3 && face.compare(face.size() - 3, 3, " mt") == 0) face.erase(face.size() - 3);
+	std::string first_word = face.substr(0, face.find(' '));
+	int best_score = -1;
+	for (size_t i = 0; i < files.size(); i++) {
+		std::string family = Family_Name(folder + "/" + files[i]);
+		if (family.size() > 3 && family.compare(family.size() - 3, 3, " mt") == 0) family.erase(family.size() - 3);
+		int score = 0;
+		if (!family.empty() && family == face) score = 3;
+		else if (!first_word.empty() && family.find(first_word) != std::string::npos) score = 2;
+		else if (family.find("arial") != std::string::npos) score = 1;
+		if (score >= min_score && score > best_score) {
+			best_score = score;
+			found = folder + "/" + files[i];
+		}
+	}
+	return best_score >= 0;
 }
 
 void Search_Folders(std::vector<std::string> &folders)
@@ -183,6 +273,15 @@ WWFont *WWFont_Create(const char *face_name, int pixel_height, bool bold, int *l
 	size_t bold_names = 0; /* names before this index are bold files */
 	Search_Folders(folders);
 	Candidate_Files(face_name ? face_name : "Arial", bold, names, bold_names);
+	/* The fonts that ship with the game (in its folder, under names like
+	** ARI_____.TTF) come first when their family name matches the face. */
+	{
+		static const char *own_folders[] = { "fonts", "data/fonts", "." };
+		for (size_t d = 0; d < sizeof(own_folders) / sizeof(own_folders[0]) && font->file == NULL; d++) {
+			std::string path;
+			if (Find_Any_Font(own_folders[d], face_name, 2, path)) font->file = Load_File(path);
+		}
+	}
 	for (size_t n = 0; n < names.size() && font->file == NULL; n++) {
 		for (size_t d = 0; d < folders.size() && font->file == NULL; d++) {
 			std::string path;
@@ -190,6 +289,19 @@ WWFont *WWFont_Create(const char *face_name, int pixel_height, bool bold, int *l
 			if (Find_In_Folder(folders[d], names[n], depth, path)) {
 				font->file = Load_File(path);
 				if (font->file && bold && n >= bold_names) font->fake_bold = true;
+			}
+		}
+	}
+
+	if (font->file == NULL) {
+		/* Last resort: any TrueType font the player put in the game folder
+		** or its fonts/ folder, whatever its name. */
+		static const char *own_folders[] = { "fonts", "data/fonts", "." };
+		for (size_t d = 0; d < sizeof(own_folders) / sizeof(own_folders[0]) && font->file == NULL; d++) {
+			std::string path;
+			if (Find_Any_Font(own_folders[d], face_name, 0, path)) {
+				font->file = Load_File(path);
+				if (font->file && bold) font->fake_bold = true;
 			}
 		}
 	}

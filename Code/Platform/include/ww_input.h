@@ -22,4 +22,21 @@ bool ww_input_next_button(int *kind, int *code, bool *down);
 void ww_input_take_mouse_motion(long *dx, long *dy, long *wheel);
 long ww_input_joystick_axis_value(int axis);
 
+/* Absolute pointer position (touch screen), in screen pixels. The game puts
+** its cursor there the next time it reads the mouse. */
+void ww_input_mouse_set_position(int x, int y);
+bool ww_input_take_mouse_position(int *x, int *y);
+
+/* Menus read keys as Windows key messages (WM_KEYDOWN), not as DirectInput
+** state. The game installs a hook here, and the DirectInput port calls it
+** for every key event it reads, on the game's own thread. */
+typedef void (*WWKeyHook)(int dik, bool down);
+void ww_input_set_key_hook(WWKeyHook hook);
+WWKeyHook ww_input_key_hook(void);
+
+/* DirectInput scan code to Windows virtual key (VK_*), 0 if none, and to
+** the character it types (0 if none). */
+int ww_dik_to_vk(int dik);
+wchar_t ww_dik_to_char(int dik, bool shift);
+
 #endif

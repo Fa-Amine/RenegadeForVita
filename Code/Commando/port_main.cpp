@@ -14,6 +14,7 @@
 ** code 2, which lets the build be tested before the player sets up data.
 */
 
+#include "ww_port_options.h"
 #include "mainloop.h"
 #include "useroptions.h"
 #include "datasafe.h"
@@ -21,12 +22,14 @@
 #include "Except.h"
 #include "win.h"
 #include "ww_window.h"
+#include "wwdebug.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 #include <sys/stat.h>
 #include <signal.h>
+#include <time.h>
 #ifndef __vita__
 #include <execinfo.h>
 #endif
@@ -76,8 +79,30 @@ static void *Quit_Timer(void *arg)
 
 #ifdef __vita__
 /* Memory for the game's own allocations (newlib's heap). The Vita gives an
-** application about 365 MB; vitaGL takes its GPU memory separately. */
-extern "C" { int _newlib_heap_size_user = 256 * 1024 * 1024; }
+** application 256 MB of main memory, or 365 MB in its larger memory mode;
+** vitaGL takes what is left. This needs the larger memory mode (ATTRIBUTE2=12 in CMakeLists.txt).
+** The main thread's stack is set too: the game keeps big arrays on the
+** stack, and the Vita's default is far smaller than on a PC. */
+extern "C" {
+	int _newlib_heap_size_user = 256 * 1024 * 1024;
+	unsigned int sceUserMainThreadStackSize = 4 * 1024 * 1024;
+}
+#endif
+
+#ifdef __vita__
+/* The game's own progress messages (WWDEBUG_SAY), written to the log file.
+** Capped so a message sent every frame can't fill the memory card. */
+static void Log_Message_Handler(DebugType type, const char *message)
+{
+	static unsigned long written = 0;
+	const unsigned long limit = 4ul * 1024 * 1024;
+	if (written > limit) return;
+	written += (unsigned long)strlen(message);
+	if (written > limit) { fputs("\n[log limit reached, further messages dropped]\n", stderr); return; }
+	if (type == WWDEBUG_TYPE_WARNING) OutputDebugString("Warning: ");
+	else if (type == WWDEBUG_TYPE_ERROR) OutputDebugString("Error: ");
+	OutputDebugString(message);
+}
 #endif
 
 static bool Has_Game_Data(const char *folder)
@@ -136,6 +161,27 @@ int main(int argc, char **argv)
 #ifdef __vita__
 	/* The player copies their own Renegade files here (see docs/VITA.md). */
 	if (data_folder == NULL || data_folder[0] == 0) data_folder = "ux0:data/renegade";
+	/* The Vita has no console: write everything the game prints to a log
+	** file next to the game data, so a tester can send it back. */
+	mkdir(data_folder, 0777);
+	{
+		char log_path[1024];
+		snprintf(log_path, sizeof(log_path), "%s/renegade_log.txt", data_folder);
+		/* Delete last run's log, then reopen stderr the way the first Vita
+		** builds did (append to the new, empty file). Since stderr was
+		** reopened with "w" instead, the log stopped being rewritten on the
+		** console and the old one stayed in place. */
+		static char log_buffer[64 * 1024];
+		remove(log_path);
+		if (freopen(log_path, "a", stderr) != NULL) setvbuf(stderr, log_buffer, _IOFBF, sizeof(log_buffer));
+		char out_path[1024];
+		snprintf(out_path, sizeof(out_path), "%s/renegade_stdout.txt", data_folder);
+		static char out_buffer[4096];
+		remove(out_path);
+		if (freopen(out_path, "a", stdout) != NULL) setvbuf(stdout, out_buffer, _IOLBF, sizeof(out_buffer));
+		fprintf(stderr, "Renegade for Vita, build %s: starting, data folder '%s'.\n", ww_build_id(), data_folder);
+		WWDebug_Install_Message_Handler(Log_Message_Handler);
+	}
 #else
 	if (data_folder == NULL || data_folder[0] == 0) data_folder = ".";
 #endif
@@ -147,7 +193,17 @@ int main(int argc, char **argv)
 			"the one that contains data/always.dat.\n", data_folder);
 		return 2;
 	}
+#ifdef __vita__
+	/* With a trailing slash: the Vita's C library joins relative paths to
+	** the current folder as-is in some calls, and without it a folder
+	** "renegadedata" appeared next to "data". */
+	char cwd_path[1024];
+	snprintf(cwd_path, sizeof(cwd_path), "%s%s", data_folder,
+		data_folder[strlen(data_folder) - 1] == '/' ? "" : "/");
+	if (chdir(cwd_path) != 0) {
+#else
 	if (chdir(data_folder) != 0) {
+#endif
 		fprintf(stderr, "Renegade: cannot enter '%s'.\n", data_folder);
 		return 2;
 	}

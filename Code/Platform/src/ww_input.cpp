@@ -14,6 +14,9 @@ ButtonEvent g_queue[QUEUE_SIZE];
 int g_head = 0, g_tail = 0;
 long g_dx = 0, g_dy = 0, g_wheel = 0;
 long g_axis[2] = { 0, 0 };
+bool g_have_pos = false;
+int g_pos_x = 0, g_pos_y = 0;
+WWKeyHook g_key_hook = 0;
 pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 
 void Push(int kind, int code, bool down)
@@ -80,3 +83,24 @@ long ww_input_joystick_axis_value(int axis)
 	pthread_mutex_unlock(&g_lock);
 	return v;
 }
+
+void ww_input_mouse_set_position(int x, int y)
+{
+	pthread_mutex_lock(&g_lock);
+	g_have_pos = true;
+	g_pos_x = x; g_pos_y = y;
+	g_dx = g_dy = 0; /* relative motion before the jump no longer applies */
+	pthread_mutex_unlock(&g_lock);
+}
+
+bool ww_input_take_mouse_position(int *x, int *y)
+{
+	pthread_mutex_lock(&g_lock);
+	bool have = g_have_pos;
+	if (have) { *x = g_pos_x; *y = g_pos_y; g_have_pos = false; }
+	pthread_mutex_unlock(&g_lock);
+	return have;
+}
+
+void ww_input_set_key_hook(WWKeyHook hook) { g_key_hook = hook; }
+WWKeyHook ww_input_key_hook(void) { return g_key_hook; }

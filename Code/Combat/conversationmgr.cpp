@@ -35,6 +35,9 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 
+#ifdef _UNIX
+#include "ww_gamepad.h"
+#endif
 #include "conversationmgr.h"
 #include "combatchunkid.h"
 #include "chunkio.h"
@@ -1046,9 +1049,24 @@ ConversationMgrClass::Is_Key_Conversation_Playing (void)
 //	Think
 //
 ////////////////////////////////////////////////////////////////
+#ifdef _UNIX
+void
+ConversationMgrClass::Port_Skip_Remarks (void)
+{
+	for (int index = 0; index < ActiveConversationList.Count (); index ++) {
+		ActiveConversationList[index]->Port_Skip_Remark ();
+	}
+}
+#endif
+
 void
 ConversationMgrClass::Think (void)
 {
+#ifdef _UNIX
+	if (ww_gamepad_take_skip ()) {
+		Port_Skip_Remarks ();
+	}
+#endif
 	bool is_key = Is_Key_Conversation_Playing ();
 
 	//

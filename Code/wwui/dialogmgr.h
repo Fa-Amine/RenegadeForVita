@@ -175,6 +175,16 @@ public:
 	//
 	static int	Get_Dialog_Count (void)	{ return DialogList.Count (); }
 
+#ifdef _UNIX
+	//
+	//	port: key events from the platform layer (there is no window
+	// procedure to send WM_KEYDOWN / WM_CHAR), see renegadedialogmgr.cpp.
+	//
+	static bool	Port_Key_Down (uint32 key_id)		{ return On_Key_Down (key_id, 0); }
+	static bool	Port_Key_Up (uint32 key_id)		{ return On_Key_Up (key_id); }
+	static void	Port_Char (uint16 ch)				{ On_Unicode_Char (ch); }
+#endif
+
 private:
 
 	////////////////////////////////////////////////////////////////

@@ -312,7 +312,7 @@ private:
 
 class NullVertexBuffer : public D3D8Base_IDirect3DVertexBuffer8 {
 public:
-	NullVertexBuffer(UINT length, DWORD usage, DWORD fvf, D3DPOOL pool) : m_data(length ? length : 1, 0)
+	NullVertexBuffer(UINT length, DWORD usage, DWORD fvf, D3DPOOL pool) : m_data(length ? length : 1, 0), m_version(1)
 	{
 		memset(&m_desc, 0, sizeof(m_desc));
 		m_desc.Format = D3DFMT_VERTEXDATA;
@@ -323,10 +323,12 @@ public:
 		m_desc.FVF = fvf;
 	}
 	D3DRESOURCETYPE STDMETHODCALLTYPE GetType() { return D3DRTYPE_VERTEXBUFFER; }
+	~NullVertexBuffer() { ww_gl_forget_buffer(this); }
 	HRESULT STDMETHODCALLTYPE Lock(UINT offset, UINT, BYTE **data, DWORD)
 	{
 		if (!data || offset > m_desc.Size) return D3DERR_INVALIDCALL;
 		*data = &m_data[0] + offset;
+		++m_version; /* the engine may write; a copy on the GPU is now out of date */
 		return D3D_OK;
 	}
 	HRESULT STDMETHODCALLTYPE Unlock() { return D3D_OK; }
@@ -337,14 +339,22 @@ public:
 		return D3D_OK;
 	}
 	const BYTE *Data() const { return &m_data[0]; }
+	void Describe(WWGLBuffer *out) const
+	{
+		out->key = this;
+		out->version = m_version;
+		out->size = m_desc.Size;
+		out->is_static = (m_desc.Usage & D3DUSAGE_DYNAMIC) == 0;
+	}
 private:
 	D3DVERTEXBUFFER_DESC m_desc;
 	std::vector<BYTE> m_data;
+	unsigned m_version;
 };
 
 class NullIndexBuffer : public D3D8Base_IDirect3DIndexBuffer8 {
 public:
-	NullIndexBuffer(UINT length, DWORD usage, D3DFORMAT format, D3DPOOL pool) : m_data(length ? length : 1, 0)
+	NullIndexBuffer(UINT length, DWORD usage, D3DFORMAT format, D3DPOOL pool) : m_data(length ? length : 1, 0), m_version(1)
 	{
 		memset(&m_desc, 0, sizeof(m_desc));
 		m_desc.Format = format;
@@ -354,10 +364,12 @@ public:
 		m_desc.Size = length;
 	}
 	D3DRESOURCETYPE STDMETHODCALLTYPE GetType() { return D3DRTYPE_INDEXBUFFER; }
+	~NullIndexBuffer() { ww_gl_forget_buffer(this); }
 	HRESULT STDMETHODCALLTYPE Lock(UINT offset, UINT, BYTE **data, DWORD)
 	{
 		if (!data || offset > m_desc.Size) return D3DERR_INVALIDCALL;
 		*data = &m_data[0] + offset;
+		++m_version;
 		return D3D_OK;
 	}
 	HRESULT STDMETHODCALLTYPE Unlock() { return D3D_OK; }
@@ -369,9 +381,17 @@ public:
 	}
 	const BYTE *Data() const { return &m_data[0]; }
 	bool Is_32Bit() const { return m_desc.Format == D3DFMT_INDEX32; }
+	void Describe(WWGLBuffer *out) const
+	{
+		out->key = this;
+		out->version = m_version;
+		out->size = m_desc.Size;
+		out->is_static = (m_desc.Usage & D3DUSAGE_DYNAMIC) == 0;
+	}
 private:
 	D3DINDEXBUFFER_DESC m_desc;
 	std::vector<BYTE> m_data;
+	unsigned m_version;
 };
 
 /* ------------------------------------------------------------------------ */
@@ -770,8 +790,10 @@ public:
 		WWGLDrawState st;
 		Fill_Draw_State(&st, type, prim_count);
 		st.vertices = ((NullVertexBuffer *)m_streams[0])->Data();
+		((NullVertexBuffer *)m_streams[0])->Describe(&st.vertex_buffer);
 		st.stride = m_stream_stride[0];
 		st.indices = ((NullIndexBuffer *)m_indices)->Data();
+		((NullIndexBuffer *)m_indices)->Describe(&st.index_buffer);
 		st.indices_32bit = ((NullIndexBuffer *)m_indices)->Is_32Bit();
 		st.base_vertex = m_base_vertex;
 		st.start = start_index;
@@ -784,6 +806,7 @@ public:
 		WWGLDrawState st;
 		Fill_Draw_State(&st, type, prim_count);
 		st.vertices = ((NullVertexBuffer *)m_streams[0])->Data();
+		((NullVertexBuffer *)m_streams[0])->Describe(&st.vertex_buffer);
 		st.stride = m_stream_stride[0];
 		st.start = start_vertex;
 		ww_gl_draw(st);
@@ -964,6 +987,11 @@ private:
 		ww_get_window_size(&w, &h);
 		if (m_pp.BackBufferWidth == 0) m_pp.BackBufferWidth = (UINT)w;
 		if (m_pp.BackBufferHeight == 0) m_pp.BackBufferHeight = (UINT)h;
+#ifdef __vita__
+		/* The Vita draws straight to its 960x544 screen. */
+		m_pp.BackBufferWidth = 960;
+		m_pp.BackBufferHeight = 544;
+#endif
 		if (m_pp.BackBufferFormat == D3DFMT_UNKNOWN) m_pp.BackBufferFormat = D3DFMT_X8R8G8B8;
 		if (m_pp.BackBufferCount == 0) m_pp.BackBufferCount = 1;
 		ww_set_window_size((int)m_pp.BackBufferWidth, (int)m_pp.BackBufferHeight);
