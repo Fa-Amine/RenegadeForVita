@@ -170,8 +170,8 @@ int main(int argc, char **argv)
 		/* One handle, written (not appended: append mode seeks to the end
 		** before every write, which got slower as the file grew), and
 		** flushed at the end of each line rather than for every piece. */
-		static char log_buffer[8192];
-		if (freopen(log_path, "w", stderr) != NULL) setvbuf(stderr, log_buffer, _IOLBF, sizeof(log_buffer));
+		static char log_buffer[64 * 1024];
+		if (freopen(log_path, "w", stderr) != NULL) setvbuf(stderr, log_buffer, _IOFBF, sizeof(log_buffer));
 		char out_path[1024];
 		snprintf(out_path, sizeof(out_path), "%s/renegade_stdout.txt", data_folder);
 		static char out_buffer[4096];

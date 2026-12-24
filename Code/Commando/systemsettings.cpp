@@ -635,6 +635,26 @@ void SystemSettings::Init( void )
 	Add_Setting( new SystemSettingEntryBrightnessLevel )	;
 	Add_Setting( new SystemSettingEntryContrastLevel )	;
 
+#ifdef __vita__
+	// port: the PC defaults are too heavy for the Vita. The first time the
+	// port runs, write lighter ones (the player can still change them in
+	// the performance options): round blob shadows instead of rendered
+	// character shadows, no projected light/shadow textures, no particle
+	// puffs on every bullet impact, bilinear filtering and a smaller polygon
+	// budget for moving objects.
+	{
+		RegistryClass registry( APPLICATION_SUB_KEY_NAME_SYSTEM_SETTINGS );
+		if ( registry.Is_Valid() && registry.Get_Int( "Port_Vita_Defaults", 0 ) < 1 ) {
+			registry.Set_Int( "Shadow_Mode", PhysicsSceneClass::SHADOW_MODE_BLOBS );
+			registry.Set_Bool( "Dynamic_Projectors", false );
+			registry.Set_Bool( "Static_Projectors", false );
+			registry.Set_Int( "Surface_Effect_Detail", SurfaceEffectsManager::MODE_NO_EMITTERS );
+			registry.Set_Int( "Texture_Filter_Mode", 0 );
+			registry.Set_Int( "Dynamic_LOD_Budget", 4000 );
+			registry.Set_Int( "Port_Vita_Defaults", 1 );
+		}
+	}
+#endif
 	Registry_Load( APPLICATION_SUB_KEY_NAME_SYSTEM_SETTINGS );
 }
 

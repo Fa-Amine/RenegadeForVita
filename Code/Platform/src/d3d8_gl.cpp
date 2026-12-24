@@ -615,6 +615,7 @@ void ww_gl_present(void)
 			g_gl_stats.texture_uploads, g_gl_stats.upload_seconds,
 			1000.0 * worst.total, 1000.0 * worst.draw, 1000.0 * worst.swap, 1000.0 * worst.upload,
 			1000.0 * (worst.total - worst.draw - worst.swap - worst.upload), slow_frames);
+		fflush(stderr);
 		memset(&g_gl_stats, 0, sizeof(g_gl_stats));
 		memset(&worst, 0, sizeof(worst));
 		slow_frames = 0;

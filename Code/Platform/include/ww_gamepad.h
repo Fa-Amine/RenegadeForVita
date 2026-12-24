@@ -4,6 +4,10 @@
 ** bindings (they live in the player's input*.cfg files), so a gamepad is
 ** turned into the keys and mouse movements those bindings already use:
 **
+** The buttons below are the defaults; the player can change them (and aim
+** assist, look speed, gyro and touch look) in the game's Controls menu,
+** see ww_controls.h.
+**
 **   left stick     move (W A S D)          right stick   look (mouse)
 **   R / R2         fire (left mouse)       L / L2        alt fire (right mouse)
 **   cross / A      jump (Space)            circle / B    crouch (C)
@@ -52,7 +56,14 @@ void ww_gamepad_release_all(void);
 ** open. In menus the d-pad steps through items, cross selects, circle goes
 ** back and both sticks move the cursor. */
 void ww_gamepad_set_menu_mode(bool menu);
-/* Look speed in mouse pixels per second at full stick (default 900). */
+/* Look speed in mouse pixels per second at full stick. 0 (the default)
+** uses the look speed setting (ww_controls.h). */
 void ww_gamepad_set_look_speed(float pixels_per_second);
+/* For gyro, touch look and aim assist: whether a menu is open, whether the
+** right stick is being used to look this frame, and whether a button set to
+** zoom or alternate fire is held. */
+bool ww_gamepad_in_menu(void);
+bool ww_gamepad_look_active(void);
+bool ww_gamepad_aiming(void);
 
 #endif

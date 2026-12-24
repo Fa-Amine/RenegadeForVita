@@ -6,17 +6,21 @@
 ** (ww_gamepad.cpp), the same one PC controllers use.
 **
 ** The front touch screen works as a mouse for the menus: touching moves the
-** pointer there and holding acts as a left click.
+** pointer there and holding acts as a left click. During play touch does
+** nothing unless the player turns on touch look (front or rear pad: drag
+** to look). Gyro aiming turns the view as the console turns.
 **
 ** Written for this port. Licensed under the GPL v3.
 */
 #include "ww_window.h"
 #include "ww_input.h"
 #include "ww_gamepad.h"
+#include "ww_controls.h"
 #include "wwplatform.h"
 
 #include <psp2/ctrl.h>
 #include <psp2/touch.h>
+#include <psp2/motion.h>
 #include <psp2/kernel/processmgr.h>
 #include <psp2/power.h>
 #include <vitaGL.h>
@@ -66,7 +70,8 @@ void Poll_Pad(float seconds)
 	ww_gamepad_update(&st, seconds);
 }
 
-void Poll_Touch(void)
+/* Menus: the front touch screen is a mouse. */
+void Poll_Menu_Touch(void)
 {
 	SceTouchData touch;
 	memset(&touch, 0, sizeof(touch));
@@ -85,6 +90,84 @@ void Poll_Touch(void)
 		ww_input_mouse_button(0, false);
 		g_touching = false;
 	}
+}
+
+/* Play: if touch look is on, dragging a finger on the chosen pad turns the
+** view, like a mouse. No clicks. */
+bool g_drag_down = false;
+int g_drag_x = 0, g_drag_y = 0;
+void Poll_Touch_Look(int port)
+{
+	SceTouchData touch;
+	memset(&touch, 0, sizeof(touch));
+	if (sceTouchPeek(port, &touch, 1) < 0 || touch.reportNum == 0) {
+		g_drag_down = false;
+		return;
+	}
+	int x = touch.report[0].x, y = touch.report[0].y;
+	if (g_drag_down) {
+		/* Panel units are half pixels: about one mouse pixel per screen pixel. */
+		int dx = x - g_drag_x, dy = y - g_drag_y;
+		if (ww_controls()->invert_y) dy = -dy;
+		if (dx / 2 || dy / 2) ww_input_mouse_move(dx / 2, dy / 2, 0);
+	}
+	g_drag_x = x;
+	g_drag_y = y;
+	g_drag_down = true;
+}
+
+void Poll_Touch(void)
+{
+	if (ww_gamepad_in_menu()) {
+		g_drag_down = false;
+		Poll_Menu_Touch();
+		return;
+	}
+	if (g_touching) {	/* menu closed with a finger down */
+		ww_input_mouse_button(0, false);
+		g_touching = false;
+	}
+	int mode = ww_controls()->touch_look;
+	if (mode == WW_TOUCH_FRONT) Poll_Touch_Look(SCE_TOUCH_PORT_FRONT);
+	else if (mode == WW_TOUCH_REAR) Poll_Touch_Look(SCE_TOUCH_PORT_BACK);
+	else g_drag_down = false;
+}
+
+/* Gyro aiming: the console's turn rate (radians per second) becomes mouse
+** movement. At the game's default mouse sensitivity one mouse pixel turns
+** the view by 0.0025 radians, so 400 pixels per radian turns the view as
+** far as the console turned; the speed setting scales that (5 = 1.5x). */
+bool g_motion_started = false;
+float g_gyro_rest_x = 0, g_gyro_rest_y = 0;
+void Poll_Gyro(float seconds)
+{
+	const WWControlSettings *cfg = ww_controls();
+	bool on = !ww_gamepad_in_menu() &&
+		(cfg->gyro == WW_GYRO_ALWAYS || (cfg->gyro == WW_GYRO_WHILE_AIMING && ww_gamepad_aiming()));
+	if (!on) {
+		g_gyro_rest_x = g_gyro_rest_y = 0;
+		return;
+	}
+	if (!g_motion_started) {
+		sceMotionStartSampling();
+		g_motion_started = true;
+	}
+	SceMotionState state;
+	memset(&state, 0, sizeof(state));
+	if (sceMotionGetState(&state) < 0) return;
+	if (seconds > 0.1f) seconds = 0.1f;
+	float scale = 400.0f * 0.3f * (float)cfg->gyro_speed * seconds;
+	/* Turning the console left (around its up axis) turns the view left;
+	** tilting its top away looks down. Tiny rates are sensor noise. */
+	float yaw = state.angularVelocity.y, pitch = state.angularVelocity.x;
+	if (yaw > -0.02f && yaw < 0.02f) yaw = 0;
+	if (pitch > -0.02f && pitch < 0.02f) pitch = 0;
+	float dx = -yaw * scale + g_gyro_rest_x;
+	float dy = -pitch * scale * (cfg->gyro_invert_y ? -1.0f : 1.0f) + g_gyro_rest_y;
+	int ix = (int)dx, iy = (int)dy;
+	g_gyro_rest_x = dx - ix;
+	g_gyro_rest_y = dy - iy;
+	if (ix || iy) ww_input_mouse_move(ix, iy, 0);
 }
 } /* namespace */
 
@@ -106,6 +189,7 @@ bool ww_window_open(const char *, int, int, bool)
 
 	sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
 	sceTouchSetSamplingState(SCE_TOUCH_PORT_FRONT, SCE_TOUCH_SAMPLING_STATE_START);
+	sceTouchSetSamplingState(SCE_TOUCH_PORT_BACK, SCE_TOUCH_SAMPLING_STATE_START);
 
 	g_open = true;
 	g_last_time = sceKernelGetProcessTimeWide();
@@ -133,6 +217,7 @@ void ww_window_pump_events(void)
 	g_last_time = now;
 	Poll_Pad(seconds);
 	Poll_Touch();
+	Poll_Gyro(seconds);
 }
 
 void ww_window_swap(void)

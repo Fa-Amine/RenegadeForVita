@@ -1,10 +1,12 @@
 /*
 ** Menu controls on the pad: in menu mode, cross must send Enter, circle
 ** Escape, d-pad down Tab and d-pad up Shift+Tab; and the scan codes must
-** map to the Windows keys the menus expect. Written for this port.
+** map to the Windows keys the menus expect. In play, remapped buttons send
+** their new action. Written for this port.
 */
 #include "ww_gamepad.h"
 #include "ww_input.h"
+#include "ww_controls.h"
 #include "dinput.h"
 #include <stdio.h>
 #include <string.h>
@@ -54,6 +56,21 @@ int main()
 	Take_Downs(keys, 8);
 	Press(WW_PAD_SOUTH);
 	CHECK(Take_Downs(keys, 8) == 1 && keys[0] == DIK_SPACE);
+
+	/* Remapped buttons (Controls menu): cross reloads, square jumps;
+	** Start still opens the menu whatever the mapping. */
+	ww_controls()->button[WW_SLOT_CROSS] = WW_ACTION_RELOAD;
+	ww_controls()->button[WW_SLOT_SQUARE] = WW_ACTION_JUMP;
+	Press(WW_PAD_SOUTH);
+	CHECK(Take_Downs(keys, 8) == 1 && keys[0] == DIK_R);
+	Press(WW_PAD_WEST);
+	CHECK(Take_Downs(keys, 8) == 1 && keys[0] == DIK_SPACE);
+	Press(WW_PAD_START);
+	CHECK(Take_Downs(keys, 8) == 1 && keys[0] == DIK_ESCAPE);
+	ww_controls()->button[WW_SLOT_CROSS] = WW_ACTION_NONE;
+	Press(WW_PAD_SOUTH);
+	CHECK(Take_Downs(keys, 8) == 0);
+	ww_controls_reset(ww_controls());
 
 	/* What the menu hook hands to the dialogs. */
 	CHECK(ww_dik_to_vk(DIK_RETURN) == 0x0D);

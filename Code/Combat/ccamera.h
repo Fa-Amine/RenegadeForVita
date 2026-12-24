@@ -189,6 +189,10 @@ protected:
 													float distance, Vector3 * intermediate_pos );
 	void						Use_Host_Model( void );
 	void						Handle_Input();	
+#ifdef _UNIX
+	// port: console-style aim assist for the gamepad (see ccamera.cpp)
+	void						Port_Aim_Assist( float & turn_amount, float & tilt_amount, float dt, float zoom_scale );
+#endif
 
 	// Targeting
 	bool				Determine_Targeting_Position( void );	

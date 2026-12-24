@@ -63,6 +63,11 @@
 #include "wwphysids.h"
 #include "buildingaggregate.h"
 #include "persistfactory.h"
+#ifdef _UNIX
+#include "ww_controls.h"
+#include "ww_gamepad.h"
+#include "damage.h"
+#endif
 
 
 #define MIN_FOV				0.02f
@@ -1521,6 +1526,9 @@ void	CCameraClass::Handle_Input( void )
 		CameraTarget2DOffset.X = WWMath::Clamp( CameraTarget2DOffset.X, -_2D_TARGETING_LIMIT, _2D_TARGETING_LIMIT );
 		CameraTarget2DOffset.Y = WWMath::Clamp( CameraTarget2DOffset.Y, -_2D_TARGETING_LIMIT, _2D_TARGETING_LIMIT );
 	} else {
+#ifdef _UNIX
+		Port_Aim_Assist( turn_amount, tilt_amount, dt, sniping_scale );
+#endif
 		Tilt += -tilt_amount * dt * sniping_scale;
 		Heading += turn_amount * dt * sniping_scale;
 
@@ -1541,6 +1549,121 @@ void	CCameraClass::Handle_Input( void )
 
 	Heading += soldier_turn * dt * sniping_scale;
 }
+
+#ifdef _UNIX
+/*
+** port: console-style aim assist. Aiming with a thumbstick is much less
+** precise than with a mouse, so (like console shooters) the camera helps:
+**
+**  - slow-down: while the crosshair is over or near an enemy, the look
+**    speed drops, so the stick doesn't overshoot the target;
+**  - pull: while the player is moving or aiming, the view drifts towards
+**    the enemy nearest the crosshair, so a strafing target stays covered.
+**
+** Only enemies that are alive, within the weapon's range, near the
+** crosshair and not behind a wall count. The strength (off, light,
+** standard, strong) is set in the Controls menu (ww_controls.h). On PC it
+** only acts while the gamepad's look stick is in use, never for the mouse.
+*/
+void CCameraClass::Port_Aim_Assist( float & turn_amount, float & tilt_amount, float dt, float zoom_scale )
+{
+	const WWControlSettings * cfg = ww_controls();
+	int level = cfg->aim_assist;
+	if ( level <= 0 || level > 3 || COMBAT_STAR == NULL || dt <= 0 || ww_gamepad_in_menu() ) {
+		return;
+	}
+#ifndef __vita__
+	if ( !ww_gamepad_look_active() ) {
+		return;
+	}
+#endif
+	static const float SLOWDOWN[4]	= { 0, 0.30f, 0.45f, 0.60f };	// look speed removed at the centre
+	static const float PULL[4]			= { 0, 1.5f, 3.0f, 4.5f };		// share of the gap closed per second
+	static const float CONE_DEG[4]	= { 0, 2.5f, 4.0f, 5.5f };		// help reaches this far past the target's edge
+
+	Vector3 cam = Get_Transform().Get_Translation();
+	float range = 150.0f;
+	WeaponClass * weapon = COMBAT_STAR->Get_Weapon();
+	if ( weapon != NULL && weapon->Get_Range() > 1.0f ) {
+		range = WWMath::Min( weapon->Get_Range(), 300.0f );
+	}
+	VehicleGameObj * own_vehicle = COMBAT_STAR->Get_Vehicle();
+	float view_tilt = CurrentProfile->ViewTilt;
+	// Zoomed in, the same angle covers more of the screen: shrink the cone.
+	float cone_scale = WWMath::Max( zoom_scale, 0.3f );
+
+	SmartGameObj * best = NULL;
+	float best_score = 1.0f, best_dh = 0, best_dt = 0;
+	Vector3 best_point;
+	SLNode<SmartGameObj> * node;
+	for ( node = GameObjManager::Get_Smart_Game_Obj_List()->Head(); node; node = node->Next() ) {
+		SmartGameObj * obj = node->Data();
+		if ( obj == NULL || obj == COMBAT_STAR || (PhysicalGameObj *)obj == (PhysicalGameObj *)own_vehicle ) continue;
+		if ( !COMBAT_STAR->Is_Enemy( obj ) ) continue;
+		if ( obj->Get_Defense_Object()->Get_Health() <= 0 ) continue;
+		Vector3 point = obj->Get_Bullseye_Position();
+		Vector3 diff = cam - point;
+		float dist = diff.Length();
+		if ( dist < 1.0f || dist > range ) continue;
+		// The heading and tilt that would put the crosshair on it (as in Force_Look).
+		float want_heading = WWMath::Atan2( -diff.Y, -diff.X );
+		float want_tilt = WWMath::Asin( WWMath::Clamp( diff.Z / dist, -1.0f, 1.0f ) ) - view_tilt;
+		float dh = want_heading - Heading;
+		while ( dh > WWMATH_PI ) dh -= 2 * WWMATH_PI;
+		while ( dh < -WWMATH_PI ) dh += 2 * WWMATH_PI;
+		float dtilt = want_tilt - Tilt;
+		float size = obj->As_VehicleGameObj() ? 2.5f : 0.9f;
+		float cone = ( WWMath::Atan2( size, dist ) + DEG_TO_RADF( CONE_DEG[ level ] ) ) * cone_scale;
+		float score = WWMath::Sqrt( dh * dh + dtilt * dtilt ) / cone;
+		if ( score < best_score ) {
+			best = obj;
+			best_score = score;
+			best_dh = dh;
+			best_dt = dtilt;
+			best_point = point;
+		}
+	}
+	if ( best == NULL ) {
+		return;
+	}
+
+	// Not through walls: the line from the camera must reach the target.
+	{
+		LineSegClass ray( cam, best_point );
+		CastResultStruct result;
+		PhysRayCollisionTestClass raytest( ray, &result, BULLET_COLLISION_GROUP, COLLISION_TYPE_PROJECTILE );
+		Ignore_Star_And_Vehicle();
+		COMBAT_SCENE->Cast_Ray( raytest );
+		Unignore_Star_And_Vehicle();
+		if ( result.Fraction < 0.98f ) {
+			bool hit_target = false;
+			if ( raytest.CollidedPhysObj != NULL && raytest.CollidedPhysObj->Get_Observer() != NULL ) {
+				DamageableGameObj * hit = ((CombatPhysObserverClass *)raytest.CollidedPhysObj->Get_Observer())->As_DamageableGameObj();
+				hit_target = ( hit == (DamageableGameObj *)best );
+			}
+			if ( !hit_target ) {
+				return;
+			}
+		}
+	}
+
+	float closeness = 1.0f - best_score;	// 1 with the crosshair on the target
+
+	// Slow-down.
+	float keep = 1.0f - SLOWDOWN[ level ] * closeness;
+	turn_amount *= keep;
+	tilt_amount *= keep;
+
+	// Pull, only while the player is moving or looking, so it never aims alone.
+	bool moving =	Input::Get_Amount( INPUT_FUNCTION_MOVE_FORWARD ) > 0 || Input::Get_Amount( INPUT_FUNCTION_MOVE_BACKWARD ) > 0 ||
+						Input::Get_Amount( INPUT_FUNCTION_MOVE_LEFT ) > 0 || Input::Get_Amount( INPUT_FUNCTION_MOVE_RIGHT ) > 0;
+	if ( moving || ww_gamepad_look_active() ) {
+		float k = WWMath::Min( PULL[ level ] * dt, 1.0f );
+		Heading += best_dh * k;
+		Tilt += best_dt * k * 0.5f;	// gentler up and down
+	}
+}
+#endif
 
 void CCameraClass::Force_Look( const Vector3 & target ) 
 {

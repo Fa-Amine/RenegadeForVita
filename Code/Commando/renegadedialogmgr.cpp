@@ -215,9 +215,11 @@ Port_Menu_Key_Hook (int dik, bool down)
 	}
 	ww_set_async_key_state (vk, down);	// GetKeyboardState sees Shift etc.
 	if (down) {
-		WWDEBUG_SAY (("Menu key: VK 0x%02X, dialogs open %d, active dialog %p, focus %p\n",
-			vk, DialogMgrClass::Get_Dialog_Count (), (void *)DialogMgrClass::Get_Active_Dialog (),
-			(void *)DialogMgrClass::Get_Focus ()));
+		if (DialogMgrClass::Get_Dialog_Count () > 0) {	// not for every key during play
+			WWDEBUG_SAY (("Menu key: VK 0x%02X, dialogs open %d, active dialog %p, focus %p\n",
+				vk, DialogMgrClass::Get_Dialog_Count (), (void *)DialogMgrClass::Get_Active_Dialog (),
+				(void *)DialogMgrClass::Get_Focus ()));
+		}
 		DialogMgrClass::Port_Key_Down (vk);
 		bool shift = (GetAsyncKeyState (VK_SHIFT) & 0x8000) != 0;
 		wchar_t ch = ww_dik_to_char (dik, shift);

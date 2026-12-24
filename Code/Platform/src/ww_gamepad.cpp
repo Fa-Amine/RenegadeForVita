@@ -5,6 +5,7 @@
 */
 #include "ww_gamepad.h"
 #include "ww_input.h"
+#include "ww_controls.h"
 #include "dinput.h"
 #include <math.h>
 #include <string.h>
@@ -15,19 +16,31 @@ const float MOVE_DEADZONE = 0.35f;  /* stick must pass this to press a move key 
 const float LOOK_DEADZONE = 0.15f;
 
 struct ButtonKey { unsigned button; int kind; int code; }; /* kind 0 key, 1 mouse button */
-const ButtonKey BUTTON_MAP[] = {
-	{ WW_PAD_SOUTH,      0, DIK_SPACE  },
-	{ WW_PAD_EAST,       0, DIK_C      },
-	{ WW_PAD_WEST,       0, DIK_R      },
-	{ WW_PAD_NORTH,      0, DIK_E      },
-	{ WW_PAD_START,      0, DIK_ESCAPE },
-	{ WW_PAD_SELECT,     0, DIK_M      },
-	{ WW_PAD_DPAD_RIGHT, 0, DIK_TAB    },
-	{ WW_PAD_R1,         1, 0 },       /* fire */
-	{ WW_PAD_R2,         1, 0 },
-	{ WW_PAD_L1,         1, 1 },       /* alternate fire */
-	{ WW_PAD_L2,         1, 1 },
-	{ WW_PAD_DPAD_LEFT,  1, 2 },       /* zoom */
+
+/* Which pad bit each remappable slot (ww_controls.h) is. */
+const unsigned SLOT_BITS[WW_SLOT_COUNT] = {
+	WW_PAD_SOUTH, WW_PAD_EAST, WW_PAD_WEST, WW_PAD_NORTH,
+	WW_PAD_L1 | WW_PAD_L2, WW_PAD_R1 | WW_PAD_R2,
+	WW_PAD_DPAD_UP, WW_PAD_DPAD_DOWN, WW_PAD_DPAD_LEFT, WW_PAD_DPAD_RIGHT,
+	WW_PAD_SELECT
+};
+
+/* The key or mouse button behind each action, as the game's default
+** keyboard bindings expect. kind 2 = mouse wheel notch (code = direction). */
+const ButtonKey ACTION_KEYS[WW_ACTION_COUNT] = {
+	{ 0, 0, 0 },             /* nothing */
+	{ 0, 1, 0 },             /* fire: left mouse */
+	{ 0, 1, 1 },             /* alternate fire: right mouse */
+	{ 0, 0, DIK_SPACE },     /* jump */
+	{ 0, 0, DIK_C },         /* crouch */
+	{ 0, 0, DIK_R },         /* reload */
+	{ 0, 0, DIK_E },         /* use */
+	{ 0, 2, 1 },             /* next weapon: wheel */
+	{ 0, 2, -1 },            /* previous weapon */
+	{ 0, 1, 2 },             /* zoom: middle mouse */
+	{ 0, 0, DIK_TAB },       /* scores */
+	{ 0, 0, DIK_M },         /* map */
+	{ 0, 0, DIK_ESCAPE },    /* menu */
 };
 
 /* In menus (any dialog open) the pad drives the menu instead:
@@ -50,7 +63,9 @@ bool g_menu_mode = false;
 unsigned g_prev_buttons = 0;
 bool g_key_down[256];
 int g_mouse_holders[3];   /* how many pad buttons hold each mouse button */
-float g_look_speed = 900.0f;
+float g_look_speed = 0;   /* 0: use the setting */
+bool g_look_active = false;  /* right stick past its dead zone this frame */
+bool g_aiming = false;       /* a zoom or alternate-fire button is held */
 float g_look_rest_x = 0, g_look_rest_y = 0;  /* sub-pixel movement carried over */
 
 void Set_Key(int dik, bool down)
@@ -131,21 +146,31 @@ void ww_gamepad_set_menu_mode(bool menu)
 	g_menu_mode = menu;
 }
 
+/* Presses or releases what an action stands for. */
+static void Do_Action(int action, bool down)
+{
+	if (action <= WW_ACTION_NONE || action >= WW_ACTION_COUNT) return;
+	const ButtonKey &k = ACTION_KEYS[action];
+	if (k.kind == 0) Set_Key(k.code, down);
+	else if (k.kind == 1) Mouse_Hold(k.code, down);
+	else if (down) ww_input_mouse_move(0, 0, 120 * k.code);
+}
+
 void ww_gamepad_update(const WWGamepadState *s, float seconds)
 {
 	if (g_menu_mode) { Menu_Update(s, seconds); return; }
-	/* Buttons: act on changes only. */
+	const WWControlSettings *cfg = ww_controls();
+	/* Buttons: act on changes only. Start always opens the menu. */
 	unsigned changed = s->buttons ^ g_prev_buttons;
-	for (size_t i = 0; i < sizeof(BUTTON_MAP) / sizeof(BUTTON_MAP[0]); i++) {
-		const ButtonKey &m = BUTTON_MAP[i];
-		if (!(changed & m.button)) continue;
-		bool down = (s->buttons & m.button) != 0;
-		if (m.kind == 0) Set_Key(m.code, down);
-		else Mouse_Hold(m.code, down);
+	if (changed & WW_PAD_START) Set_Key(DIK_ESCAPE, (s->buttons & WW_PAD_START) != 0);
+	g_aiming = false;
+	for (int slot = 0; slot < WW_SLOT_COUNT; slot++) {
+		unsigned bits = SLOT_BITS[slot];
+		int action = cfg->button[slot];
+		bool now = (s->buttons & bits) != 0, before = (g_prev_buttons & bits) != 0;
+		if (now && (action == WW_ACTION_ZOOM || action == WW_ACTION_ALT_FIRE)) g_aiming = true;
+		if (now != before) Do_Action(action, now);
 	}
-	/* Weapon cycling: one wheel notch per press. */
-	if ((changed & WW_PAD_DPAD_UP) && (s->buttons & WW_PAD_DPAD_UP)) ww_input_mouse_move(0, 0, 120);
-	if ((changed & WW_PAD_DPAD_DOWN) && (s->buttons & WW_PAD_DPAD_DOWN)) ww_input_mouse_move(0, 0, -120);
 	g_prev_buttons = s->buttons;
 
 	/* Left stick: movement keys. */
@@ -156,13 +181,21 @@ void ww_gamepad_update(const WWGamepadState *s, float seconds)
 
 	/* Right stick: mouse movement, scaled by time. */
 	if (seconds > 0.25f) seconds = 0.25f;   /* a long hitch should not spin the view */
-	float dx = Shape(s->rx, LOOK_DEADZONE) * g_look_speed * seconds + g_look_rest_x;
-	float dy = Shape(s->ry, LOOK_DEADZONE) * g_look_speed * seconds + g_look_rest_y;
+	float speed = g_look_speed > 0 ? g_look_speed : ww_controls_look_pixels_per_second(cfg->look_speed);
+	float lx = Shape(s->rx, LOOK_DEADZONE), ly = Shape(s->ry, LOOK_DEADZONE);
+	if (cfg->invert_y) ly = -ly;
+	g_look_active = lx != 0 || ly != 0;
+	float dx = lx * speed * seconds + g_look_rest_x;
+	float dy = ly * speed * seconds + g_look_rest_y;
 	int ix = (int)dx, iy = (int)dy;
 	g_look_rest_x = dx - ix;
 	g_look_rest_y = dy - iy;
 	if (ix || iy) ww_input_mouse_move(ix, iy, 0);
 }
+
+bool ww_gamepad_in_menu(void) { return g_menu_mode; }
+bool ww_gamepad_look_active(void) { return g_look_active; }
+bool ww_gamepad_aiming(void) { return g_aiming; }
 
 void ww_gamepad_release_all(void)
 {
@@ -173,4 +206,5 @@ void ww_gamepad_release_all(void)
 	for (int k = 0; k < 256; k++) if (g_key_down[k]) Set_Key(k, false);
 	for (int b = 0; b < 3; b++) if (g_mouse_holders[b]) { g_mouse_holders[b] = 0; ww_input_mouse_button(b, false); }
 	g_look_rest_x = g_look_rest_y = 0;
+	g_look_active = g_aiming = false;
 }

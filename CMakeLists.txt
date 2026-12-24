@@ -78,6 +78,7 @@ add_library(platform STATIC
     Code/Platform/src/ww_input.cpp
     Code/Platform/src/ww_gamepad.cpp
     Code/Platform/src/ww_keymap.cpp
+    Code/Platform/src/ww_controls.cpp
     Code/Platform/src/wwwchar.cpp
     Code/Platform/src/registry_ini.cpp
 )
@@ -258,7 +259,7 @@ if(RENEGADE_VITA)
     target_link_libraries(renegade PRIVATE
         vitaGL vitashark SceShaccCgExt mathneon taihen_stub
         SceShaccCg_stub SceKernelDmacMgr_stub SceGxm_stub SceDisplay_stub
-        SceCtrl_stub SceTouch_stub SceAudio_stub ScePower_stub
+        SceCtrl_stub SceTouch_stub SceMotion_stub SceAudio_stub ScePower_stub
         SceAppMgr_stub SceAppUtil_stub SceCommonDialog_stub SceSysmodule_stub
         SceNet_stub SceNetCtl_stub SceLibKernel_stub SceIofilemgr_stub
         stdc++ m c)
