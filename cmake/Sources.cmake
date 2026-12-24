@@ -671,6 +671,7 @@ set(COMMANDO_SOURCES
     ${CODE}/Commando/dlgconfigperformancetab.cpp
     ${CODE}/Commando/dlgconfigvideotab.cpp
     ${CODE}/Commando/dlgcontrols.cpp
+    ${CODE}/Commando/dlgportcontrols.cpp
     ${CODE}/Commando/dlgcontrolsaveload.cpp
     ${CODE}/Commando/dlgcontrolslisttab.cpp
     ${CODE}/Commando/dlgcontroltabs.cpp

@@ -231,10 +231,10 @@ add_custom_command(
     OUTPUT ${RC_DIALOGS_CPP}
     COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/generated
     COMMAND Python3::Interpreter ${CODE}/Platform/scripts/rc_dialogs.py
-            ${CODE}/Commando/chat.rc ${RC_DIALOGS_CPP}
-            ${CODE}/Commando/resource.h ${CODE}/Commando/dialogresource.h
-    DEPENDS ${CODE}/Platform/scripts/rc_dialogs.py ${CODE}/Commando/chat.rc
-            ${CODE}/Commando/resource.h ${CODE}/Commando/dialogresource.h
+            ${CODE}/Commando/chat.rc,${CODE}/Commando/port_dialogs.rc ${RC_DIALOGS_CPP}
+            ${CODE}/Commando/resource.h ${CODE}/Commando/dialogresource.h ${CODE}/Commando/port_resource.h
+    DEPENDS ${CODE}/Platform/scripts/rc_dialogs.py ${CODE}/Commando/chat.rc ${CODE}/Commando/port_dialogs.rc
+            ${CODE}/Commando/resource.h ${CODE}/Commando/dialogresource.h ${CODE}/Commando/port_resource.h
     COMMENT "Converting menu dialogs from chat.rc")
 
 # The game itself: startup, menus, network game modes, console.

@@ -7,7 +7,7 @@ LoadResource (wwui/dialogparser.cpp). The port has no resource compiler, so
 this script builds the same binary layout and writes a .cpp file that
 registers every dialog with ww_register_resource() at start-up.
 
-Usage: rc_dialogs.py <input.rc> <output.cpp> <header.h> [<header.h> ...]
+Usage: rc_dialogs.py <input.rc>[,<more.rc>...] <output.cpp> <header.h> [<header.h> ...]
 
 Only what the game's menus use is supported: classic DIALOG blocks with
 STYLE, EXSTYLE, CAPTION and FONT, and the LTEXT, RTEXT, CTEXT, PUSHBUTTON,
@@ -337,9 +337,11 @@ def main():
         sys.exit(__doc__)
     rc, out_path, headers = sys.argv[1], sys.argv[2], sys.argv[3:]
     defines = read_defines(headers)
-    dialogs = parse_rc(rc, defines)
+    dialogs = []
+    for path in rc.split(','):
+        dialogs += parse_rc(path, defines)
     seen = set()
-    out = ['/* Generated from %s by Platform/scripts/rc_dialogs.py. Do not edit. */' % rc.replace('\\', '/').split('/')[-1],
+    out = ['/* Generated from %s by Platform/scripts/rc_dialogs.py. Do not edit. */' % ', '.join(r.replace('\\', '/').split('/')[-1] for r in rc.split(',')),
            '#include <windows.h>', '']
     for d in dialogs:
         if d['id'] in seen:

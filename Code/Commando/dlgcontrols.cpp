@@ -42,6 +42,10 @@
 #include "tabctrl.h"
 #include "dialogresource.h"
 #include "inputconfigmgr.h"
+#ifdef _UNIX
+#include "dlgportcontrols.h"
+#include "ww_controls.h"
+#endif
 
 
 ////////////////////////////////////////////////////////////////
@@ -94,6 +98,11 @@ ControlsMenuClass::On_Init_Dialog (void)
 		TABCTRL_ADD_TAB (tab_ctrl, ControlsWeaponsTabClass);
 		TABCTRL_ADD_TAB (tab_ctrl, ControlsLookTabClass);
 		TABCTRL_ADD_TAB (tab_ctrl, ControlsMultiPlayTabClass);
+#ifdef _UNIX
+		// port: the gamepad's own settings
+		TABCTRL_ADD_TAB (tab_ctrl, PortPadButtonsTabClass);
+		TABCTRL_ADD_TAB (tab_ctrl, PortAimingTabClass);
+#endif
 	}
 
 	MenuDialogClass::On_Init_Dialog ();
@@ -118,6 +127,11 @@ ControlsMenuClass::On_Command (int ctrl_id, int message_id, DWORD param)
 
 		case IDC_DEFAULTS_BUTTON:
 			InputConfigMgrClass::Load_Default_Configuration ();
+#ifdef _UNIX
+			ww_controls_reset (ww_controls ());
+			ww_controls_save ();
+			Reload ();
+#endif
 			break;
 
 		case IDC_SAVELOAD_BUTTON:
