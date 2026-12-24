@@ -166,21 +166,18 @@ int main(int argc, char **argv)
 	{
 		char log_path[1024];
 		snprintf(log_path, sizeof(log_path), "%s/renegade_log.txt", data_folder);
-		/* One handle, written (not appended: append mode seeks to the end
-		** before every write, which got slower as the file grew), and
-		** flushed at the end of each line rather than for every piece. */
-		/* The old file is deleted first: on the Vita, opening an existing
-		** file with "w" fails, which left last run's log in place. */
+		/* Delete last run's log, then reopen stderr the way the first Vita
+		** builds did (append to the new, empty file). Since stderr was
+		** reopened with "w" instead, the log stopped being rewritten on the
+		** console and the old one stayed in place. */
 		static char log_buffer[64 * 1024];
 		remove(log_path);
-		if (freopen(log_path, "w", stderr) != NULL || freopen(log_path, "a", stderr) != NULL) {
-			setvbuf(stderr, log_buffer, _IOFBF, sizeof(log_buffer));
-		}
+		if (freopen(log_path, "a", stderr) != NULL) setvbuf(stderr, log_buffer, _IOFBF, sizeof(log_buffer));
 		char out_path[1024];
 		snprintf(out_path, sizeof(out_path), "%s/renegade_stdout.txt", data_folder);
 		static char out_buffer[4096];
 		remove(out_path);
-		if (freopen(out_path, "w", stdout) != NULL) setvbuf(stdout, out_buffer, _IOLBF, sizeof(out_buffer));
+		if (freopen(out_path, "a", stdout) != NULL) setvbuf(stdout, out_buffer, _IOLBF, sizeof(out_buffer));
 		fprintf(stderr, "Renegade for Vita: starting, data folder '%s'.\n", data_folder);
 		WWDebug_Install_Message_Handler(Log_Message_Handler);
 	}
