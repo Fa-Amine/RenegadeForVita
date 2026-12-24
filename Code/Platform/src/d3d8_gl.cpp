@@ -293,9 +293,11 @@ struct GLTextureEntry {
 static std::map<const void *, GLTextureEntry> g_textures;
 
 /* Counters for the Vita's performance log line (see ww_gl_present). */
+static unsigned g_frame_number = 0;
+
 static struct {
-	unsigned frames, texture_uploads;
-	double draws, draw_seconds, swap_seconds, upload_seconds, swizzled_bytes;
+	unsigned frames, texture_uploads, buffer_uploads;
+	double draws, draw_seconds, swap_seconds, upload_seconds, swizzled_bytes, gpu_buffer_draws, buffer_upload_bytes;
 } g_gl_stats;
 
 static double Now_Seconds(void)
@@ -311,6 +313,36 @@ void ww_gl_forget_texture(const void *key)
 	if (it == g_textures.end()) return;
 	if (ww_gl_active()) glDeleteTextures(1, &it->second.id);
 	g_textures.erase(it);
+}
+
+/* Vertex and index buffers kept in GPU memory (Vita).
+**
+** vitaGL can draw straight from a buffer object in GPU memory. Without one it
+** copies the vertices and indices of every draw into GPU memory first, and
+** this port copied them once more before that (to fix the colour order).
+** Most of the game's geometry (level, buildings, vehicles) sits in static
+** buffers that are written once at load, so each is copied to the GPU once,
+** colours already swapped, and drawn from there. Buffers the game keeps
+** rewriting (particles, text, skinned characters) stay on the old path. */
+struct GLBufferEntry {
+	GLuint id;
+	unsigned version;
+	DWORD fvf;
+	UINT stride;
+	unsigned last_upload_frame;
+	unsigned churn;      /* uploads in quick succession */
+	bool too_busy;       /* rewritten too often: draw it the old way */
+};
+static std::map<const void *, GLBufferEntry> g_buffers;
+
+void ww_gl_forget_buffer(const void *key)
+{
+	std::map<const void *, GLBufferEntry>::iterator it = g_buffers.find(key);
+	if (it == g_buffers.end()) return;
+#ifdef __vita__
+	if (it->second.id && ww_gl_active()) glDeleteBuffers(1, &it->second.id);
+#endif
+	g_buffers.erase(it);
 }
 
 /* Adds the time of one texture upload to the counters. */
@@ -538,6 +570,7 @@ void ww_gl_present(void)
 	ww_window_swap();
 	g_gl_stats.swap_seconds += Now_Seconds() - t0;
 	g_gl_stats.frames++;
+	g_frame_number++;
 #ifdef __vita__
 	/* Every 5 seconds, write where the frame time goes to the log, so slow
 	** scenes can be measured on the console itself. The averages hide short
@@ -574,9 +607,11 @@ void ww_gl_present(void)
 		double span = now - last_report;
 		double f = (double)g_gl_stats.frames;
 		fprintf(stderr, "[perf] %.1f fps | per frame: %.1f ms total, %.1f ms in %.0f draw calls, %.1f ms waiting for the GPU (swap), "
-			"%.0f KB vertex copies | textures uploaded: %u in %.2f s | slowest frame %.0f ms (draws %.0f, GPU %.0f, uploads %.0f, other %.0f), %u frames over 100 ms\n",
+			"%.0f KB vertex copies, %.0f%% of draws from GPU buffers, %u buffer uploads (%.0f KB) | textures uploaded: %u in %.2f s | slowest frame %.0f ms (draws %.0f, GPU %.0f, uploads %.0f, other %.0f), %u frames over 100 ms\n",
 			f / span, 1000.0 * span / f, 1000.0 * g_gl_stats.draw_seconds / f, g_gl_stats.draws / f,
 			1000.0 * g_gl_stats.swap_seconds / f, g_gl_stats.swizzled_bytes / 1024.0 / f,
+			g_gl_stats.draws > 0 ? 100.0 * g_gl_stats.gpu_buffer_draws / g_gl_stats.draws : 0.0,
+			g_gl_stats.buffer_uploads, g_gl_stats.buffer_upload_bytes / 1024.0,
 			g_gl_stats.texture_uploads, g_gl_stats.upload_seconds,
 			1000.0 * worst.total, 1000.0 * worst.draw, 1000.0 * worst.swap, 1000.0 * worst.upload,
 			1000.0 * (worst.total - worst.draw - worst.swap - worst.upload), slow_frames);
@@ -1097,6 +1132,78 @@ struct Draw_Timer {
 	~Draw_Timer() { g_gl_stats.draw_seconds += Now_Seconds() - start; g_gl_stats.draws += 1; }
 };
 
+#ifdef __vita__
+/* Makes sure the GPU copy of a buffer is current; returns its id, or 0 when
+** the buffer should be drawn the old way. */
+static GLuint GPU_Buffer(const WWGLBuffer &b, GLenum target, const BYTE *data, DWORD fvf, UINT stride, int diffuse)
+{
+	if (b.key == NULL || !b.is_static || b.size == 0) return 0;
+	GLBufferEntry &e = g_buffers[b.key];
+	if (e.too_busy) return 0;
+	if (e.id != 0 && e.version == b.version && (target != GL_ARRAY_BUFFER || (e.fvf == fvf && e.stride == stride)))
+		return e.id;
+	/* Out of date. A buffer rewritten again within a few frames, several
+	** times running, is one the game streams into: stop copying it. */
+	if (e.id != 0) {
+		e.churn = (g_frame_number - e.last_upload_frame <= 2) ? e.churn + 1 : 0;
+		if (e.churn >= 3) {
+			e.too_busy = true;
+			glDeleteBuffers(1, &e.id);
+			e.id = 0;
+			return 0;
+		}
+	} else {
+		glGenBuffers(1, &e.id);
+	}
+	e.version = b.version;
+	e.fvf = fvf;
+	e.stride = stride;
+	e.last_upload_frame = g_frame_number;
+	glBindBuffer(target, e.id);
+	if (target == GL_ARRAY_BUFFER && diffuse >= 0 && stride > 0) {
+		static std::vector<BYTE> swapped;
+		swapped.assign(data, data + b.size);
+		for (size_t off = (size_t)diffuse; off + 3 < swapped.size(); off += stride) {
+			BYTE t = swapped[off]; swapped[off] = swapped[off + 2]; swapped[off + 2] = t;
+		}
+		glBufferData(target, (GLsizeiptr)b.size, &swapped[0], GL_STATIC_DRAW);
+	} else {
+		glBufferData(target, (GLsizeiptr)b.size, data, GL_STATIC_DRAW);
+	}
+	g_gl_stats.buffer_uploads++;
+	g_gl_stats.buffer_upload_bytes += b.size;
+	return e.id;
+}
+
+static bool Draw_From_GPU_Buffers(const WWGLDrawState &s, const VertexLayout &layout, GLenum mode, UINT count)
+{
+	if (s.stride == 0) return false;
+	GLuint vbo = GPU_Buffer(s.vertex_buffer, GL_ARRAY_BUFFER, s.vertices, s.fvf, s.stride, layout.diffuse);
+	if (vbo == 0) return false;
+	GLuint ibo = 0;
+	if (s.indices) {
+		ibo = GPU_Buffer(s.index_buffer, GL_ELEMENT_ARRAY_BUFFER, s.indices, 0, 0, -1);
+		if (ibo == 0) return false;
+	}
+	g_gl_stats.gpu_buffer_draws++;
+	/* With a buffer bound, the array "pointers" are byte offsets into it. */
+	glBindBuffer(GL_ARRAY_BUFFER, vbo);
+	if (s.indices) {
+		Bind_Vertex_Arrays(s, layout, (const BYTE *)0 + (size_t)s.base_vertex * s.stride);
+		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
+		size_t isize = s.indices_32bit ? 4 : 2;
+		glDrawElements(mode, (GLsizei)count, s.indices_32bit ? GL_UNSIGNED_INT : GL_UNSIGNED_SHORT,
+		               (const GLvoid *)((size_t)s.start * isize));
+		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+	} else {
+		Bind_Vertex_Arrays(s, layout, (const BYTE *)0 + ((size_t)s.base_vertex + s.start) * s.stride);
+		glDrawArrays(mode, 0, (GLsizei)count);
+	}
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	return true;
+}
+#endif
+
 void ww_gl_draw(const WWGLDrawState &s)
 {
 	if (!ww_gl_active() || s.vertices == NULL || s.primitive_count == 0) return;
@@ -1124,6 +1231,7 @@ void ww_gl_draw(const WWGLDrawState &s)
 	** gives the same result without rewriting the indices. */
 	const BYTE *base = s.vertices + (size_t)s.base_vertex * s.stride;
 #ifdef __vita__
+	if (Draw_From_GPU_Buffers(s, layout, mode, count)) return;
 	/* vitaGL copies client vertex arrays for every draw, from vertex 0 up to
 	** the highest index used, so a small piece of a large shared buffer
 	** costs the whole buffer. Copy only the vertices this draw uses (lowest

@@ -34,6 +34,15 @@ struct WWGLTexture {
 };
 
 /* Everything one DrawIndexedPrimitive / DrawPrimitive call depends on. */
+/* A vertex or index buffer the device owns, so the renderer can keep a copy
+** of it in GPU memory. key == NULL: the data has no lasting owner. */
+struct WWGLBuffer {
+	const void *key;
+	unsigned version;   /* changes whenever the engine may have written to it */
+	UINT size;          /* bytes */
+	bool is_static;     /* not created as D3DUSAGE_DYNAMIC */
+};
+
 struct WWGLDrawState {
 	const DWORD *render_state;            /* [256], indexed by D3DRENDERSTATETYPE */
 	const DWORD (*stage_state)[32];       /* [8][32], D3DTEXTURESTAGESTATETYPE */
@@ -51,6 +60,8 @@ struct WWGLDrawState {
 	const BYTE *indices;                  /* NULL for non-indexed draws */
 	bool indices_32bit;
 
+	WWGLBuffer vertex_buffer, index_buffer;  /* key NULL for draws from user memory */
+
 	D3DPRIMITIVETYPE type;
 	UINT primitive_count;
 	UINT base_vertex;                     /* added to every index */
@@ -65,5 +76,7 @@ void ww_gl_draw(const WWGLDrawState &state);
 void ww_gl_present(void);
 /* The device calls this when a texture is destroyed. */
 void ww_gl_forget_texture(const void *key);
+/* ... and when a vertex or index buffer is destroyed. */
+void ww_gl_forget_buffer(const void *key);
 
 #endif
