@@ -540,21 +540,56 @@ void ww_gl_present(void)
 	g_gl_stats.frames++;
 #ifdef __vita__
 	/* Every 5 seconds, write where the frame time goes to the log, so slow
-	** scenes can be measured on the console itself. */
-	static double last_report = 0;
+	** scenes can be measured on the console itself. The averages hide short
+	** stalls, so the slowest frame of each interval is reported too, split
+	** into draws, GPU wait, texture uploads and everything else (game logic,
+	** sound, file loading). A frame over 100 ms also gets its own line. */
+	struct Frame_Split { double total, draw, swap, upload, draws, uploads; };
+	static double last_report = 0, last_frame_end = 0;
+	static Frame_Split prev = {0, 0, 0, 0, 0, 0}, worst = {0, 0, 0, 0, 0, 0};
+	static unsigned slow_frames = 0, slow_lines = 0;
 	double now = Now_Seconds();
 	if (last_report == 0) last_report = now;
+	if (last_frame_end != 0) {
+		Frame_Split f;
+		f.total = now - last_frame_end;
+		f.draw = g_gl_stats.draw_seconds - prev.draw;
+		f.swap = g_gl_stats.swap_seconds - prev.swap;
+		f.upload = g_gl_stats.upload_seconds - prev.upload;
+		f.draws = g_gl_stats.draws - prev.draws;
+		f.uploads = (double)g_gl_stats.texture_uploads - prev.uploads;
+		if (f.total > worst.total) worst = f;
+		if (f.total > 0.1) {
+			slow_frames++;
+			if (slow_lines < 200) {	/* keep a stuck scene from filling the card */
+				slow_lines++;
+				fprintf(stderr, "[slow frame] %.0f ms: %.0f ms draws (%.0f calls), %.0f ms GPU wait, %.0f ms uploading %.0f textures, %.0f ms other\n",
+					1000.0 * f.total, 1000.0 * f.draw, f.draws, 1000.0 * f.swap, 1000.0 * f.upload, f.uploads,
+					1000.0 * (f.total - f.draw - f.swap - f.upload));
+			}
+		}
+	}
+	last_frame_end = now;
 	if (now - last_report >= 5.0 && g_gl_stats.frames > 0) {
 		double span = now - last_report;
 		double f = (double)g_gl_stats.frames;
 		fprintf(stderr, "[perf] %.1f fps | per frame: %.1f ms total, %.1f ms in %.0f draw calls, %.1f ms waiting for the GPU (swap), "
-			"%.0f KB vertex copies | textures uploaded: %u in %.2f s\n",
+			"%.0f KB vertex copies | textures uploaded: %u in %.2f s | slowest frame %.0f ms (draws %.0f, GPU %.0f, uploads %.0f, other %.0f), %u frames over 100 ms\n",
 			f / span, 1000.0 * span / f, 1000.0 * g_gl_stats.draw_seconds / f, g_gl_stats.draws / f,
 			1000.0 * g_gl_stats.swap_seconds / f, g_gl_stats.swizzled_bytes / 1024.0 / f,
-			g_gl_stats.texture_uploads, g_gl_stats.upload_seconds);
+			g_gl_stats.texture_uploads, g_gl_stats.upload_seconds,
+			1000.0 * worst.total, 1000.0 * worst.draw, 1000.0 * worst.swap, 1000.0 * worst.upload,
+			1000.0 * (worst.total - worst.draw - worst.swap - worst.upload), slow_frames);
 		memset(&g_gl_stats, 0, sizeof(g_gl_stats));
+		memset(&worst, 0, sizeof(worst));
+		slow_frames = 0;
 		last_report = now;
 	}
+	prev.draw = g_gl_stats.draw_seconds;
+	prev.swap = g_gl_stats.swap_seconds;
+	prev.upload = g_gl_stats.upload_seconds;
+	prev.draws = g_gl_stats.draws;
+	prev.uploads = (double)g_gl_stats.texture_uploads;
 #endif
 }
 
