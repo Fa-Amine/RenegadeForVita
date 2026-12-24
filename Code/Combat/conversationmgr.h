@@ -133,6 +133,9 @@ public:
 	
 	static int								Get_Active_Conversation_Count (void) { return ActiveConversationList.Count (); }
 	static void								Think (void);
+#ifdef _UNIX
+	static void								Port_Skip_Remarks (void);	// pad "Skip dialogue line"
+#endif
 	
 	//
 	//	State access

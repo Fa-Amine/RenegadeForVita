@@ -19,6 +19,7 @@
 
 #include "d3d8_gl.h"
 #include "ww_window.h"
+#include "ww_port_options.h"
 
 #ifdef __vita__
 /* vitaGL: OpenGL 1.x on the Vita's GPU. A few desktop names it lacks. */
@@ -72,9 +73,12 @@ bool ww_gl_active(void)
 	return ww_window_has_gl();
 }
 
+static void Forget_State_Cache(void);
+
 static void Init_Once(void)
 {
 	if (g_texture_units != 0) return;
+	Forget_State_Cache();
 	GLint units = 1;
 	glGetIntegerv(GL_MAX_TEXTURE_UNITS, &units);
 	g_texture_units = units < 1 ? 1 : (units > 2 ? 2 : units);
@@ -358,6 +362,7 @@ bool ww_gl_memory_plentiful(void)
 	static double last_check = 0;
 	static bool plentiful = true;
 	double now = Now_Seconds();
+	if (!ww_port_options()->keep_textures) return false;
 	if (now - last_check >= 1.0) {
 		last_check = now;
 		const size_t MARGIN = 48u * 1024 * 1024;
@@ -490,10 +495,84 @@ static inline void Color_To_Floats(D3DCOLOR c, GLfloat *out)
 	out[3] = ((c >> 24) & 255) / 255.0f;
 }
 
+/* The game sets every render state before every draw. Each OpenGL state
+** call costs time, and on the Vita it also makes vitaGL rebuild its shader
+** setup and re-send uniforms for the next draw, even when nothing changed.
+** So the last value sent for the busiest states is remembered here and
+** only changes are sent. -1 / 0xFFFFFFFF = unknown (send next time). */
+struct GLStateCache {
+	signed char caps[16];
+	GLenum blend_src, blend_dst, blend_eq, depth_func, alpha_func, cull_face, shade, poly_mode;
+	GLfloat alpha_ref;
+	int depth_mask, color_mask;
+};
+static GLStateCache g_cache;
+static void Forget_State_Cache(void) { memset(&g_cache, 0xFF, sizeof(g_cache)); }
+
+static int Cap_Slot(GLenum cap)
+{
+	switch (cap) {
+	case GL_DEPTH_TEST: return 0;
+	case GL_POLYGON_OFFSET_FILL: return 1;
+	case GL_BLEND: return 2;
+	case GL_ALPHA_TEST: return 3;
+	case GL_CULL_FACE: return 4;
+	case GL_STENCIL_TEST: return 5;
+	case GL_FOG: return 6;
+	case GL_LIGHTING: return 7;
+	case GL_NORMALIZE: return 8;
+	case GL_COLOR_MATERIAL: return 9;
+	default: return -1;
+	}
+}
+
 static void Set_Enabled(GLenum cap, bool on)
 {
+	int slot = Cap_Slot(cap);
+	if (slot >= 0) {
+		if (g_cache.caps[slot] == (on ? 1 : 0)) return;
+		g_cache.caps[slot] = on ? 1 : 0;
+	}
 	if (on) glEnable(cap);
 	else glDisable(cap);
+}
+
+static void Set_Blend_Func(GLenum src, GLenum dst)
+{
+	if (g_cache.blend_src == src && g_cache.blend_dst == dst) return;
+	g_cache.blend_src = src;
+	g_cache.blend_dst = dst;
+	glBlendFunc(src, dst);
+}
+static void Set_Blend_Equation(GLenum eq)
+{
+	if (g_cache.blend_eq == eq) return;
+	g_cache.blend_eq = eq;
+	glBlendEquation(eq);
+}
+static void Set_Depth(GLenum func, bool write)
+{
+	if (g_cache.depth_func != func) { g_cache.depth_func = func; glDepthFunc(func); }
+	if (g_cache.depth_mask != (write ? 1 : 0)) { g_cache.depth_mask = write ? 1 : 0; glDepthMask(write ? GL_TRUE : GL_FALSE); }
+}
+static void Set_Alpha_Func(GLenum func, GLfloat ref)
+{
+	if (g_cache.alpha_func == func && g_cache.alpha_ref == ref) return;
+	g_cache.alpha_func = func;
+	g_cache.alpha_ref = ref;
+	glAlphaFunc(func, ref);
+}
+static void Set_Cull(GLenum face)	/* 0 = no culling */
+{
+	if (face == 0) { Set_Enabled(GL_CULL_FACE, false); return; }
+	Set_Enabled(GL_CULL_FACE, true);
+	if (g_cache.cull_face != face) { g_cache.cull_face = face; glCullFace(face); }
+}
+static void Set_Color_Mask(int mask)
+{
+	if (g_cache.color_mask == mask) return;
+	g_cache.color_mask = mask;
+	glColorMask((mask & 1) != 0, (mask & 2) != 0, (mask & 4) != 0, (mask & 8) != 0);
 }
 
 static GLenum Compare_Func(DWORD f)
@@ -562,12 +641,12 @@ void ww_gl_clear(const D3DVIEWPORT8 &vp, UINT target_height, DWORD rect_count, c
 		GLfloat c[4];
 		Color_To_Floats(color, c);
 		glClearColor(c[0], c[1], c[2], c[3]);
-		glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+		Set_Color_Mask(15);
 		mask |= GL_COLOR_BUFFER_BIT;
 	}
 	if (flags & D3DCLEAR_ZBUFFER) {
 		glClearDepth(z);
-		glDepthMask(GL_TRUE);
+		if (g_cache.depth_mask != 1) { g_cache.depth_mask = 1; glDepthMask(GL_TRUE); }
 		mask |= GL_DEPTH_BUFFER_BIT;
 	}
 	if (flags & D3DCLEAR_STENCIL) {
@@ -673,49 +752,52 @@ static void Apply_Render_States(const WWGLDrawState &s, bool pretransformed)
 	/* Depth */
 	const bool z_on = rs[D3DRS_ZENABLE] != D3DZB_FALSE;
 	Set_Enabled(GL_DEPTH_TEST, z_on);
-	glDepthMask(rs[D3DRS_ZWRITEENABLE] ? GL_TRUE : GL_FALSE);
-	glDepthFunc(Compare_Func(rs[D3DRS_ZFUNC] ? rs[D3DRS_ZFUNC] : D3DCMP_LESSEQUAL));
+	Set_Depth(Compare_Func(rs[D3DRS_ZFUNC] ? rs[D3DRS_ZFUNC] : D3DCMP_LESSEQUAL), rs[D3DRS_ZWRITEENABLE] != 0);
 	if (rs[D3DRS_ZBIAS]) {
-		glEnable(GL_POLYGON_OFFSET_FILL);
+		Set_Enabled(GL_POLYGON_OFFSET_FILL, true);
 		glPolygonOffset(0.0f, -(GLfloat)rs[D3DRS_ZBIAS]);
 	} else {
-		glDisable(GL_POLYGON_OFFSET_FILL);
+		Set_Enabled(GL_POLYGON_OFFSET_FILL, false);
 	}
 
 	/* Blending */
 	Set_Enabled(GL_BLEND, rs[D3DRS_ALPHABLENDENABLE] != 0);
-	glBlendFunc(Blend_Factor(rs[D3DRS_SRCBLEND] ? rs[D3DRS_SRCBLEND] : D3DBLEND_ONE),
-	            Blend_Factor(rs[D3DRS_DESTBLEND] ? rs[D3DRS_DESTBLEND] : D3DBLEND_ZERO));
+	Set_Blend_Func(Blend_Factor(rs[D3DRS_SRCBLEND] ? rs[D3DRS_SRCBLEND] : D3DBLEND_ONE),
+	               Blend_Factor(rs[D3DRS_DESTBLEND] ? rs[D3DRS_DESTBLEND] : D3DBLEND_ZERO));
 	switch (rs[D3DRS_BLENDOP]) {
-	case D3DBLENDOP_SUBTRACT: glBlendEquation(GL_FUNC_SUBTRACT); break;
-	case D3DBLENDOP_REVSUBTRACT: glBlendEquation(GL_FUNC_REVERSE_SUBTRACT); break;
-	case D3DBLENDOP_MIN: glBlendEquation(GL_MIN); break;
-	case D3DBLENDOP_MAX: glBlendEquation(GL_MAX); break;
-	default: glBlendEquation(GL_FUNC_ADD); break;
+	case D3DBLENDOP_SUBTRACT: Set_Blend_Equation(GL_FUNC_SUBTRACT); break;
+	case D3DBLENDOP_REVSUBTRACT: Set_Blend_Equation(GL_FUNC_REVERSE_SUBTRACT); break;
+	case D3DBLENDOP_MIN: Set_Blend_Equation(GL_MIN); break;
+	case D3DBLENDOP_MAX: Set_Blend_Equation(GL_MAX); break;
+	default: Set_Blend_Equation(GL_FUNC_ADD); break;
 	}
 
 	/* Alpha test */
 	Set_Enabled(GL_ALPHA_TEST, rs[D3DRS_ALPHATESTENABLE] != 0);
-	glAlphaFunc(Compare_Func(rs[D3DRS_ALPHAFUNC] ? rs[D3DRS_ALPHAFUNC] : D3DCMP_ALWAYS), (rs[D3DRS_ALPHAREF] & 255) / 255.0f);
+	Set_Alpha_Func(Compare_Func(rs[D3DRS_ALPHAFUNC] ? rs[D3DRS_ALPHAFUNC] : D3DCMP_ALWAYS), (rs[D3DRS_ALPHAREF] & 255) / 255.0f);
 
 	/* Culling: front faces are clockwise (set in Init_Once). */
+	GLenum cull;
 	switch (rs[D3DRS_CULLMODE]) {
-	case D3DCULL_NONE: glDisable(GL_CULL_FACE); break;
-	case D3DCULL_CW: glEnable(GL_CULL_FACE); glCullFace(GL_FRONT); break;
-	default: glEnable(GL_CULL_FACE); glCullFace(GL_BACK); break;  /* D3DCULL_CCW, the default */
+	case D3DCULL_NONE: cull = 0; break;
+	case D3DCULL_CW: cull = GL_FRONT; break;
+	default: cull = GL_BACK; break;  /* D3DCULL_CCW, the default */
 	}
-	if (pretransformed && rs[D3DRS_CULLMODE] == 0) glDisable(GL_CULL_FACE);
+	if (pretransformed && rs[D3DRS_CULLMODE] == 0) cull = 0;
+	Set_Cull(cull);
 
 	/* Fill and shading */
-	glPolygonMode(GL_FRONT_AND_BACK, rs[D3DRS_FILLMODE] == D3DFILL_WIREFRAME ? GL_LINE :
-	              (rs[D3DRS_FILLMODE] == D3DFILL_POINT ? GL_POINT : GL_FILL));
-	glShadeModel(rs[D3DRS_SHADEMODE] == D3DSHADE_FLAT ? GL_FLAT : GL_SMOOTH);
+	GLenum poly = rs[D3DRS_FILLMODE] == D3DFILL_WIREFRAME ? GL_LINE :
+	              (rs[D3DRS_FILLMODE] == D3DFILL_POINT ? GL_POINT : GL_FILL);
+	if (g_cache.poly_mode != poly) { g_cache.poly_mode = poly; glPolygonMode(GL_FRONT_AND_BACK, poly); }
+	GLenum shade = rs[D3DRS_SHADEMODE] == D3DSHADE_FLAT ? GL_FLAT : GL_SMOOTH;
+	if (g_cache.shade != shade) { g_cache.shade = shade; glShadeModel(shade); }
 
 	/* Colour write mask (0 means "never set": write everything). */
 	DWORD cw = rs[D3DRS_COLORWRITEENABLE];
 	if (cw == 0) cw = 15;
-	glColorMask((cw & D3DCOLORWRITEENABLE_RED) != 0, (cw & D3DCOLORWRITEENABLE_GREEN) != 0,
-	            (cw & D3DCOLORWRITEENABLE_BLUE) != 0, (cw & D3DCOLORWRITEENABLE_ALPHA) != 0);
+	Set_Color_Mask(((cw & D3DCOLORWRITEENABLE_RED) ? 1 : 0) | ((cw & D3DCOLORWRITEENABLE_GREEN) ? 2 : 0) |
+	               ((cw & D3DCOLORWRITEENABLE_BLUE) ? 4 : 0) | ((cw & D3DCOLORWRITEENABLE_ALPHA) ? 8 : 0));
 
 	/* Stencil */
 	Set_Enabled(GL_STENCIL_TEST, rs[D3DRS_STENCILENABLE] != 0);
@@ -855,13 +937,13 @@ static void Apply_Lighting(const WWGLDrawState &s, bool has_normals, bool has_di
 		const bool amb = rs[D3DRS_AMBIENTMATERIALSOURCE] == D3DMCS_COLOR1;
 		const bool emi = rs[D3DRS_EMISSIVEMATERIALSOURCE] == D3DMCS_COLOR1;
 		if (diff || amb || emi) {
-			glEnable(GL_COLOR_MATERIAL);
+			Set_Enabled(GL_COLOR_MATERIAL, true);
 			glColorMaterial(GL_FRONT_AND_BACK, diff && amb ? GL_AMBIENT_AND_DIFFUSE :
 			                diff ? GL_DIFFUSE : amb ? GL_AMBIENT : GL_EMISSION);
 			return;
 		}
 	}
-	glDisable(GL_COLOR_MATERIAL);
+	Set_Enabled(GL_COLOR_MATERIAL, false);
 }
 
 /* ------------------------------------------------------------------------ */
@@ -1214,7 +1296,8 @@ static GLuint GPU_Buffer(const WWGLBuffer &b, GLenum target, const BYTE *data, D
 
 static bool Draw_From_GPU_Buffers(const WWGLDrawState &s, const VertexLayout &layout, GLenum mode, UINT count)
 {
-	if (s.stride == 0) return false;
+	static const bool enabled = ww_port_options()->gpu_buffers;
+	if (!enabled || s.stride == 0) return false;
 	GLuint vbo = GPU_Buffer(s.vertex_buffer, GL_ARRAY_BUFFER, s.vertices, s.fvf, s.stride, layout.diffuse);
 	if (vbo == 0) return false;
 	GLuint ibo = 0;

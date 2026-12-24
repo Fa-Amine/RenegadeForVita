@@ -42,6 +42,7 @@ const ButtonKey ACTION_KEYS[WW_ACTION_COUNT] = {
 	{ 0, 0, DIK_M },         /* map */
 	{ 0, 0, DIK_ESCAPE },    /* menu */
 	{ 0, 3, 0 },             /* aim: no key, read by the camera (ww_gamepad_aim_held) */
+	{ 0, 4, 0 },             /* skip dialogue: no key, read by the game (ww_gamepad_take_skip) */
 };
 
 /* In menus (any dialog open) the pad drives the menu instead:
@@ -68,6 +69,7 @@ float g_look_speed = 0;   /* 0: use the setting */
 bool g_look_active = false;  /* right stick past its dead zone this frame */
 bool g_aiming = false;       /* a zoom, alternate-fire or aim button is held */
 bool g_aim_held = false;     /* a button set to "Aim" is held */
+bool g_skip_pressed = false; /* "Skip dialogue line" pressed, not yet taken */
 float g_look_rest_x = 0, g_look_rest_y = 0;  /* sub-pixel movement carried over */
 
 void Set_Key(int dik, bool down)
@@ -156,6 +158,7 @@ static void Do_Action(int action, bool down)
 	if (k.kind == 0) Set_Key(k.code, down);
 	else if (k.kind == 1) Mouse_Hold(k.code, down);
 	else if (k.kind == 2 && down) ww_input_mouse_move(0, 0, 120 * k.code);
+	else if (k.kind == 4 && down) g_skip_pressed = true;
 }
 
 void ww_gamepad_update(const WWGamepadState *s, float seconds)
@@ -201,6 +204,7 @@ bool ww_gamepad_in_menu(void) { return g_menu_mode; }
 bool ww_gamepad_look_active(void) { return g_look_active; }
 bool ww_gamepad_aiming(void) { return g_aiming; }
 bool ww_gamepad_aim_held(void) { return g_aim_held; }
+bool ww_gamepad_take_skip(void) { bool p = g_skip_pressed; g_skip_pressed = false; return p; }
 
 void ww_gamepad_release_all(void)
 {

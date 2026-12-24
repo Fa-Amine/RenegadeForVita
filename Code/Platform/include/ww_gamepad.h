@@ -13,7 +13,7 @@
 **   cross / A      jump (Space)            circle / B    crouch (C)
 **   square / X     reload (R)              triangle / Y  use / action (E)
 **   d-pad up/down  next / previous weapon (mouse wheel)
-**   d-pad left     zoom / scope (mouse middle)  d-pad right  scores (Tab)
+**   d-pad left     zoom / scope (mouse middle)  d-pad right  skip dialogue line
 **   start          menu (Escape)           select        map (M)
 **
 ** SDL feeds it from a game controller on PC; the Vita feeds it from its own
@@ -67,5 +67,7 @@ bool ww_gamepad_look_active(void);
 bool ww_gamepad_aiming(void);
 /* Whether a button set to "Aim (lock onto target)" is held (L by default). */
 bool ww_gamepad_aim_held(void);
+/* True once after a button set to "Skip dialogue line" was pressed. */
+bool ww_gamepad_take_skip(void);
 
 #endif

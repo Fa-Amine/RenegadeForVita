@@ -14,6 +14,7 @@
 ** code 2, which lets the build be tested before the player sets up data.
 */
 
+#include "ww_port_options.h"
 #include "mainloop.h"
 #include "useroptions.h"
 #include "datasafe.h"
@@ -178,7 +179,7 @@ int main(int argc, char **argv)
 		static char out_buffer[4096];
 		remove(out_path);
 		if (freopen(out_path, "a", stdout) != NULL) setvbuf(stdout, out_buffer, _IOLBF, sizeof(out_buffer));
-		fprintf(stderr, "Renegade for Vita: starting, data folder '%s'.\n", data_folder);
+		fprintf(stderr, "Renegade for Vita, build %s: starting, data folder '%s'.\n", ww_build_id(), data_folder);
 		WWDebug_Install_Message_Handler(Log_Message_Handler);
 	}
 #else

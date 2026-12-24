@@ -34,6 +34,7 @@ enum WWPadAction {
 	WW_ACTION_MAP,
 	WW_ACTION_MENU,
 	WW_ACTION_AIM,           /* hold: lock the aim onto the nearest enemy */
+	WW_ACTION_SKIP_DIALOGUE, /* cut the current line of dialogue short */
 	WW_ACTION_COUNT
 };
 

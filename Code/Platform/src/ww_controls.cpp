@@ -11,6 +11,9 @@
 namespace {
 
 const char *FILE_NAME = "controls.ini";
+/* Bumped when the defaults change in a way saved files should pick up:
+** 2 = L became "Aim" and d-pad right "Skip dialogue line". */
+const int SETTINGS_VERSION = 2;
 
 const char *SLOT_KEYS[WW_SLOT_COUNT] = {
 	"cross", "circle", "square", "triangle", "l", "r",
@@ -23,7 +26,7 @@ const char *SLOT_NAMES[WW_SLOT_COUNT] = {
 const char *ACTION_NAMES[WW_ACTION_COUNT] = {
 	"Nothing", "Fire", "Alternate fire", "Jump", "Crouch", "Reload", "Use / action",
 	"Next weapon", "Previous weapon", "Zoom", "Scores", "Map", "Pause menu",
-	"Aim (lock onto target)"
+	"Aim (lock onto target)", "Skip dialogue line"
 };
 
 WWControlSettings g_settings;
@@ -37,13 +40,15 @@ void Load(void)
 	FILE *f = fopen(FILE_NAME, "r");
 	if (!f) return;
 	char line[128];
+	int version = 1;
 	while (fgets(line, sizeof(line), f)) {
 		char *eq = strchr(line, '=');
 		if (!eq) continue;
 		*eq = 0;
 		const char *key = line;
 		int value = atoi(eq + 1);
-		if (!strcmp(key, "aim_assist")) g_settings.aim_assist = Clamp(value, 0, 3);
+		if (!strcmp(key, "version")) version = value;
+		else if (!strcmp(key, "aim_assist")) g_settings.aim_assist = Clamp(value, 0, 3);
 		else if (!strcmp(key, "look_speed")) g_settings.look_speed = Clamp(value, 1, 10);
 		else if (!strcmp(key, "invert_y")) g_settings.invert_y = value != 0;
 		else if (!strcmp(key, "gyro")) g_settings.gyro = Clamp(value, 0, 2);
@@ -57,6 +62,11 @@ void Load(void)
 		}
 	}
 	fclose(f);
+	if (version < 2) {
+		/* Saved before L was "Aim": move it over unless it was changed. */
+		if (g_settings.button[WW_SLOT_L] == WW_ACTION_ALT_FIRE) g_settings.button[WW_SLOT_L] = WW_ACTION_AIM;
+		if (g_settings.button[WW_SLOT_DPAD_RIGHT] == WW_ACTION_SCORES) g_settings.button[WW_SLOT_DPAD_RIGHT] = WW_ACTION_SKIP_DIALOGUE;
+	}
 }
 
 } /* namespace */
@@ -79,7 +89,7 @@ void ww_controls_reset(WWControlSettings *s)
 	s->button[WW_SLOT_DPAD_UP] = WW_ACTION_NEXT_WEAPON;
 	s->button[WW_SLOT_DPAD_DOWN] = WW_ACTION_PREV_WEAPON;
 	s->button[WW_SLOT_DPAD_LEFT] = WW_ACTION_ZOOM;
-	s->button[WW_SLOT_DPAD_RIGHT] = WW_ACTION_SCORES;
+	s->button[WW_SLOT_DPAD_RIGHT] = WW_ACTION_SKIP_DIALOGUE;
 	s->button[WW_SLOT_SELECT] = WW_ACTION_MAP;
 }
 
@@ -97,6 +107,7 @@ void ww_controls_save(void)
 	WWControlSettings *s = ww_controls();
 	FILE *f = fopen(FILE_NAME, "w");
 	if (!f) return;
+	fprintf(f, "version=%d\n", SETTINGS_VERSION);
 	fprintf(f, "aim_assist=%d\nlook_speed=%d\ninvert_y=%d\ngyro=%d\ngyro_speed=%d\ngyro_invert_y=%d\ntouch_look=%d\n",
 		s->aim_assist, s->look_speed, s->invert_y ? 1 : 0, s->gyro, s->gyro_speed,
 		s->gyro_invert_y ? 1 : 0, s->touch_look);

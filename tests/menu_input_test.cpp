@@ -72,6 +72,21 @@ int main()
 	CHECK(Take_Downs(keys, 8) == 0);
 	ww_controls_reset(ww_controls());
 
+	/* Defaults: L is "Aim" (held, no key), d-pad right skips a dialogue line. */
+	WWGamepadState held;
+	memset(&held, 0, sizeof(held));
+	held.buttons = WW_PAD_L1;
+	ww_gamepad_update(&held, 0.016f);
+	CHECK(ww_gamepad_aim_held());
+	CHECK(Take_Downs(keys, 8) == 0);
+	held.buttons = 0;
+	ww_gamepad_update(&held, 0.016f);
+	CHECK(!ww_gamepad_aim_held());
+	Press(WW_PAD_DPAD_RIGHT);
+	CHECK(Take_Downs(keys, 8) == 0);
+	CHECK(ww_gamepad_take_skip());
+	CHECK(!ww_gamepad_take_skip());
+
 	/* What the menu hook hands to the dialogs. */
 	CHECK(ww_dik_to_vk(DIK_RETURN) == 0x0D);
 	CHECK(ww_dik_to_vk(DIK_ESCAPE) == 0x1B);

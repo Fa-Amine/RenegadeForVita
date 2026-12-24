@@ -66,6 +66,15 @@ set(CODE ${CMAKE_SOURCE_DIR}/Code)
 include(cmake/Sources.cmake)
 
 # Platform layer: Win32 replacements for Linux and the Vita.
+# The commit being built, shown in the Vita log so each test names its build.
+execute_process(COMMAND git rev-parse --short HEAD WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+                OUTPUT_VARIABLE WW_GIT_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(NOT WW_GIT_COMMIT)
+    set(WW_GIT_COMMIT "unknown")
+endif()
+set_source_files_properties(${CODE}/Platform/src/ww_port_options.cpp PROPERTIES
+    COMPILE_DEFINITIONS "WW_BUILD_ID=\"${WW_GIT_COMMIT}\"")
+
 add_library(platform STATIC
     Code/Platform/src/platform.cpp
     Code/Platform/src/handles.cpp
@@ -79,6 +88,7 @@ add_library(platform STATIC
     Code/Platform/src/ww_gamepad.cpp
     Code/Platform/src/ww_keymap.cpp
     Code/Platform/src/ww_controls.cpp
+    Code/Platform/src/ww_port_options.cpp
     Code/Platform/src/wwwchar.cpp
     Code/Platform/src/registry_ini.cpp
 )

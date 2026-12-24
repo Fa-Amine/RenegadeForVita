@@ -33,6 +33,7 @@
  *-------------------------------------------------------------------------* 
  * Functions:                                                              * 
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
+#include "ww_port_options.h"
 #include "part_buf.h"
 #include "part_emt.h"
 #include "ww3d.h"
@@ -845,7 +846,8 @@ void ParticleBufferClass::Generate_APT(ShareBufferClass <unsigned int> **apt,uns
 	// Only systems with many particles (smoke, dust) are thinned: a small
 	// one (a muzzle flash, a single glow) could lose its only particle.
 	unsigned int threshold = DecimationThreshold;
-	if (MaxNum >= 24 && threshold < PORT_MIN_DECIMATION) threshold = PORT_MIN_DECIMATION;
+	static const bool thin = ww_port_options()->thin_particles;
+	if (thin && MaxNum >= 24 && threshold < PORT_MIN_DECIMATION) threshold = PORT_MIN_DECIMATION;
 	if (NonNewNum < (int)MaxNum || threshold > 0) {
 		// In the general case, a range in a circular buffer can be composed of up
 		// to two subranges. Find the Start - End subranges.
